@@ -33,7 +33,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* 1. BAGIAN UTAMA (HERO SECTION) */}
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight mb-6">
+          <h1 className="w-[775px] text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight mb-6">
             Distributor Resmi Suku Cadang & Pelumas Terpercaya di Indonesia
           </h1>
 

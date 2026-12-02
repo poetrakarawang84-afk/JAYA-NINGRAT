@@ -1,8 +1,48 @@
 import React, { useState } from 'react';
-import { Mail, Phone, MapPin, Clock, Send, MessageCircle, Instagram, Facebook, Video, CheckCircle2, Compass, ExternalLink, Star } from 'lucide-react';
+import { Mail, Phone, MapPin, Clock, Send, MessageCircle, Instagram, Facebook, Video, CheckCircle2, Compass, ExternalLink, Star, Building2 } from 'lucide-react';
 import { visitorTracker } from '../services/realVisitorTracker';
 
+interface OfficeLocation {
+  id: string;
+  name: string;
+  badge: string;
+  address: string;
+  mapQuery: string;
+}
+
+const BRANCH_OFFICES: OfficeLocation[] = [
+  {
+    id: 'pusat',
+    name: 'Kantor Pusat',
+    badge: 'Head Office & Gudang Utama',
+    address: 'Jl. Jababeka III H Blok C 17 FT, Pasirgombong, Kec. Cikarang Utara, Kab. Bekasi',
+    mapQuery: 'Jl.+Jababeka+III+H+Blok+C+17+FT+Pasirgombong+Cikarang+Utara+Bekasi'
+  },
+  {
+    id: 'bogor',
+    name: 'Kantor Cabang Bogor',
+    badge: 'Cabang Jawa Barat',
+    address: 'Jl. Cibuluh Rt.01 Rw.04 Kec. Bogor Utara, Kota Bogor',
+    mapQuery: 'Jl.+Cibuluh+Bogor+Utara+Kota+Bogor'
+  },
+  {
+    id: 'jateng-utara',
+    name: 'Kantor Cabang Jateng Utara',
+    badge: 'Cabang Semarang',
+    address: 'Jl. Indraprasta 92, Pendrikan Kidul, Semarang Tengah, Kota Semarang',
+    mapQuery: 'Jl.+Indraprasta+92+Pendrikan+Kidul+Semarang+Tengah+Kota+Semarang'
+  },
+  {
+    id: 'jateng-selatan',
+    name: 'Kantor Cabang Jateng Selatan',
+    badge: 'Cabang DIY & Sekitarnya',
+    address: 'Jl. Ahmad Yani Ringroad Selatan No.3B, Singosaren, Banguntapan, Bantul, DIY',
+    mapQuery: 'Jl.+Ahmad+Yani+Ringroad+Selatan+No.3B+Singosaren+Banguntapan+Bantul+DIY'
+  }
+];
+
 export const ContactSection: React.FC = () => {
+  const [selectedOfficeId, setSelectedOfficeId] = useState<string>('pusat');
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -12,6 +52,8 @@ export const ContactSection: React.FC = () => {
     purpose: 'Kemitraan Bengkel',
     message: ''
   });
+
+  const activeOffice = BRANCH_OFFICES.find((o) => o.id === selectedOfficeId) || BRANCH_OFFICES[0];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,16 +80,80 @@ export const ContactSection: React.FC = () => {
     <section id="kontak" className="py-20 bg-white border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
+        <div className="text-center max-w-3xl mx-auto mb-12">
           <div className="text-xs font-semibold uppercase tracking-wider text-blue-700 mb-2">
             Hubungi PT Bintang Semesta Motor
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Konsultasi Kemitraan & Layanan Pelanggan
+            Jaringan Kantor & Layanan Pelanggan
           </h2>
           <p className="text-slate-600 text-sm mt-2">
-            Tim sales representative kami siap membantu pengadaan suku cadang, pendaftaran bengkel rekanan, dan konsultasi teknis pelumas motor Anda.
+            Tim sales representative kami siap membantu pengadaan suku cadang, pendaftaran bengkel rekanan, dan pengiriman cepat dari kantor pusat maupun cabang terdekat.
           </p>
+        </div>
+
+        {/* Jaringan 4 Lokasi Kantor Pusat & Cabang */}
+        <div className="mb-12">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-blue-700" />
+              <span>Lokasi Kantor Pusat & Kantor Cabang Resmi</span>
+            </h3>
+            <span className="text-[11px] text-slate-500 hidden sm:inline">
+              Klik kartu cabang untuk melihat titik peta Google Maps
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {BRANCH_OFFICES.map((office) => {
+              const isSelected = office.id === activeOffice.id;
+              return (
+                <div
+                  key={office.id}
+                  onClick={() => setSelectedOfficeId(office.id)}
+                  className={`p-5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+                    isSelected
+                      ? 'bg-blue-50/70 border-blue-600 shadow-sm ring-2 ring-blue-500/20'
+                      : 'bg-slate-50 border-slate-200 hover:border-blue-300 hover:bg-white'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          office.id === 'pusat'
+                            ? 'bg-blue-700 text-white border-blue-700'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {office.badge}
+                      </span>
+                      <MapPin className={`w-4 h-4 shrink-0 ${isSelected ? 'text-rose-600' : 'text-slate-400'}`} />
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 mb-1.5">{office.name}</h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">{office.address}</p>
+                  </div>
+
+                  <div className="pt-3 mt-3 border-t border-slate-200/80 flex items-center justify-between">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${office.mapQuery}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:underline"
+                    >
+                      <Compass className="w-3 h-3" />
+                      <span>Buka Maps</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    {isSelected && (
+                      <span className="text-[10px] font-bold text-blue-700">Aktif di Peta ✓</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -56,7 +162,7 @@ export const ContactSection: React.FC = () => {
             <div className="bg-slate-50 p-6 rounded-xl border border-slate-200 space-y-5">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 className="text-base font-bold text-slate-900">
-                  Kantor Pusat & Gudang Logistik HO
+                  {activeOffice.name}
                 </h3>
                 <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold border border-blue-200">
                   Google Maps Verified
@@ -66,12 +172,12 @@ export const ContactSection: React.FC = () => {
               <div className="flex items-start gap-3.5 text-xs text-slate-700">
                 <MapPin className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-semibold text-slate-900">PT Bintang Semesta Motor</p>
+                  <p className="font-semibold text-slate-900">PT Bintang Semesta Motor — {activeOffice.name}</p>
                   <p className="text-slate-600">
-                    Jl. Jababeka III H Blok C 17 FT, Pasirgombong, Kec. Cikarang Utara, Kabupaten Bekasi, Jawa Barat 17530
+                    {activeOffice.address}
                   </p>
                   <a
-                    href="https://www.google.com/maps/search/?api=1&query=Jl.+Jababeka+III+H+Blok+C+17+FT+Pasirgombong+Cikarang+Utara+Bekasi"
+                    href={`https://www.google.com/maps/search/?api=1&query=${activeOffice.mapQuery}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 underline pt-0.5"
@@ -86,8 +192,9 @@ export const ContactSection: React.FC = () => {
               {/* Embedded Google Maps View */}
               <div className="rounded-xl overflow-hidden border border-slate-300 shadow-2xs">
                 <iframe
-                  title="Peta Lokasi Resmi PT Bintang Semesta Motor di Google Maps"
-                  src="https://maps.google.com/maps?q=Jababeka+III+H+Cikarang+Utara+Bekasi&t=&z=14&ie=UTF8&iwloc=&output=embed"
+                  key={activeOffice.id}
+                  title={`Peta Lokasi Resmi PT Bintang Semesta Motor - ${activeOffice.name}`}
+                  src={`https://maps.google.com/maps?q=${activeOffice.mapQuery}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
                   width="100%"
                   height="160"
                   style={{ border: 0 }}
@@ -115,7 +222,7 @@ export const ContactSection: React.FC = () => {
                   </div>
                 </div>
                 <a
-                  href="https://www.google.com/maps/search/?api=1&query=Jl.+Jababeka+III+H+Blok+C+17+FT+Pasirgombong+Cikarang+Utara+Bekasi"
+                  href={`https://www.google.com/maps/search/?api=1&query=${activeOffice.mapQuery}`}
                   target="_blank"
                   rel="noreferrer"
                   className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors"
