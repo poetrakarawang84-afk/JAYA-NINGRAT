@@ -117,6 +117,10 @@ export const Footer: React.FC<FooterProps> = ({ onOpenCms, onOpenAnalytics, onNa
                 <p className="text-slate-200 font-semibold">Cabang Jateng Selatan (DIY)</p>
                 <p className="text-slate-400">Jl. Ahmad Yani Ringroad Selatan No.3B, Singosaren, Banguntapan, Bantul, DIY</p>
               </div>
+              <div>
+                <p className="text-slate-200 font-semibold">Cabang Manado</p>
+                <p className="text-slate-400">Jl. Manado - Bitung, Ds. Suwaan Kec. Kalawat, Kab. Minahasa Utara, Sulawesi Utara</p>
+              </div>
             </div>
             <div className="pt-2 border-t border-slate-800 space-y-1.5">
               <button

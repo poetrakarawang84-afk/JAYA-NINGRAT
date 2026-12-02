@@ -38,6 +38,13 @@ const BRANCH_OFFICES: OfficeLocation[] = [
     badge: 'Cabang DIY & Sekitarnya',
     address: 'Jl. Ahmad Yani Ringroad Selatan No.3B, Singosaren, Banguntapan, Bantul, DIY',
     mapQuery: 'Jl.+Ahmad+Yani+Ringroad+Selatan+No.3B+Singosaren+Banguntapan+Bantul+DIY'
+  },
+  {
+    id: 'manado',
+    name: 'Kantor Cabang Manado',
+    badge: 'Cabang Sulawesi Utara',
+    address: 'Jl. Manado - Bitung, Ds. Suwaan Kec. Kalawat, Kab. Minahasa Utara, Sulawesi Utara',
+    mapQuery: 'Jl.+Manado+-+Bitung+Suwaan+Kalawat+Minahasa+Utara+Sulawesi+Utara'
   }
 ];
 
@@ -92,7 +99,7 @@ export const ContactSection: React.FC = () => {
           </p>
         </div>
 
-        {/* Jaringan 4 Lokasi Kantor Pusat & Cabang */}
+        {/* Jaringan 5 Lokasi Kantor Pusat & Cabang */}
         <div className="mb-12">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
@@ -104,7 +111,7 @@ export const ContactSection: React.FC = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {BRANCH_OFFICES.map((office) => {
               const isSelected = office.id === activeOffice.id;
               return (
