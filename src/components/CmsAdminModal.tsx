@@ -18,8 +18,10 @@ import {
   Lock,
   KeyRound,
   LogOut,
-  AlertTriangle
+  AlertTriangle,
+  Globe
 } from 'lucide-react';
+import { DomainSetupGuide } from './DomainSetupGuide';
 
 interface DeleteConfirmState {
   type: 'product' | 'blog' | 'testimonial' | 'reset';
@@ -51,7 +53,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   onResetDefaults,
   onLogout
 }) => {
-  const [activeTab, setActiveTab] = useState<'products' | 'blog' | 'testimonials'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'blog' | 'testimonials' | 'domain'>('products');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
   // ==========================================
@@ -517,6 +519,17 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                 }`}
               >
                 Testimoni ({testimonials.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('domain')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'domain'
+                    ? 'bg-blue-600 text-white shadow'
+                    : 'text-emerald-300 hover:text-white'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>Domain Sendiri</span>
               </button>
             </div>
           </div>
@@ -1210,6 +1223,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* ======================================================== */}
+            {/* TAB 4: DOMAIN SENDIRI (CUSTOM DOMAIN INTEGRATION)        */}
+            {/* ======================================================== */}
+            {activeTab === 'domain' && (
+              <DomainSetupGuide isEmbedded={true} />
             )}
 
           </div>

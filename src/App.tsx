@@ -13,6 +13,7 @@ import { BlogSection } from './components/BlogSection';
 import { ContactSection } from './components/ContactSection';
 import { CmsAdminModal } from './components/CmsAdminModal';
 import { AnalyticsModal } from './components/AnalyticsModal';
+import { DomainSetupGuide } from './components/DomainSetupGuide';
 import { Footer } from './components/Footer';
 import { NotificationToast } from './components/NotificationToast';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -466,11 +467,11 @@ export default function App() {
                         </div>
 
                         <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                          <span className="font-mono font-bold text-blue-700">
-                            Rp {product.price.toLocaleString('id-ID')}
-                          </span>
                           <span className="text-[11px] font-semibold text-slate-500">
                             Satuan: {product.unit}
+                          </span>
+                          <span className="text-[11px] font-bold text-blue-700 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1">
+                            Lihat Katalog <ArrowRight className="w-3 h-3" />
                           </span>
                         </div>
                       </div>
@@ -624,6 +625,15 @@ export default function App() {
             onClose={() => navigateTo('home')}
             activeLiveUsers={activeLiveUsers}
           />
+        )}
+
+        {/* ======================================================== */}
+        {/* 8. PANDUAN INTEGRASI DOMAIN SENDIRI                      */}
+        {/* ======================================================== */}
+        {activeView === 'domain' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-in fade-in duration-200">
+            <DomainSetupGuide onClose={() => navigateTo('home')} />
+          </div>
         )}
       </main>
 

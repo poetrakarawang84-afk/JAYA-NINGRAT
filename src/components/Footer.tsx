@@ -80,6 +80,11 @@ export const Footer: React.FC<FooterProps> = ({ onOpenCms, onOpenAnalytics, onNa
                 </button>
               </li>
               <li>
+                <button onClick={() => handleNav('domain')} className="hover:text-white transition-colors text-left text-emerald-400 font-medium">
+                  Panduan Domain Sendiri
+                </button>
+              </li>
+              <li>
                 <a
                   href="https://wa.me/6281288889999"
                   target="_blank"

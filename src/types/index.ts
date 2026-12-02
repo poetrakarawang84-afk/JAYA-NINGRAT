@@ -84,5 +84,5 @@ export interface ContactMessage {
   date: string;
 }
 
-export type PageView = 'home' | 'katalog' | 'testimoni' | 'blog' | 'kontak' | 'cms' | 'analytics';
+export type PageView = 'home' | 'katalog' | 'testimoni' | 'blog' | 'kontak' | 'cms' | 'analytics' | 'domain';
 
