@@ -119,7 +119,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
     }
   };
 
-  const categories = ['Semua', 'Oli & Pelumas', 'Busi', 'Ban', 'Pengereman', 'Transmisi'];
+  const categories = ['Semua', 'MOTUL', 'IPONE', 'LONG', 'PRESTISE', 'KENDA', 'BOSCH', 'WIX'];
 
   const filteredProducts = products.filter((item) => {
     const matchesCategory = selectedCategory === 'Semua' || item.category === selectedCategory;

@@ -46,7 +46,30 @@ export default function App() {
   // Master Data State with LocalStorage Persistence
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('bsm_custom_products');
-    return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+    if (!saved) return INITIAL_PRODUCTS;
+    try {
+      const parsed: Product[] = JSON.parse(saved);
+      const validCategories = ['MOTUL', 'IPONE', 'LONG', 'PRESTISE', 'KENDA', 'BOSCH', 'WIX'];
+      const hasLegacyCategories = parsed.some((p) => !validCategories.includes(p.category));
+      if (hasLegacyCategories) {
+        const legacyMap: Record<string, Product['category']> = {
+          'Oli & Pelumas': 'MOTUL',
+          'Busi': 'BOSCH',
+          'Ban': 'KENDA',
+          'Pengereman': 'PRESTISE',
+          'Transmisi': 'LONG'
+        };
+        return parsed.map((p) => ({
+          ...p,
+          category: validCategories.includes(p.category)
+            ? p.category
+            : (legacyMap[p.category] || 'MOTUL')
+        }));
+      }
+      return parsed;
+    } catch {
+      return INITIAL_PRODUCTS;
+    }
   });
 
   const [testimonials, setTestimonials] = useState<Testimonial[]>(() => {
@@ -420,7 +443,7 @@ export default function App() {
                       Sampel Produk Suku Cadang Terlaris
                     </h2>
                     <p className="text-xs text-slate-500 mt-1">
-                      Sampel standar mutu OEM resmi paling diminati oleh pelanggan bengkel (Oli, Busi, Ban, dan Kampas Rem)
+                      Sampel standar mutu OEM resmi merek unggulan (MOTUL, IPONE, LONG, PRESTISE, KENDA, BOSCH, WIX)
                     </p>
                   </div>
 

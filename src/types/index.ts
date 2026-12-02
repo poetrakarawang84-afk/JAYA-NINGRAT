@@ -1,8 +1,10 @@
+export type ProductCategory = 'MOTUL' | 'IPONE' | 'LONG' | 'PRESTISE' | 'KENDA' | 'BOSCH' | 'WIX';
+
 export interface Product {
   id: string;
   code: string;
   name: string;
-  category: 'Oli & Pelumas' | 'Busi' | 'Ban' | 'Pengereman' | 'Transmisi';
+  category: ProductCategory;
   unit: 'BOTOL' | 'PCS' | 'DUS';
   price: number;
   stock: number;

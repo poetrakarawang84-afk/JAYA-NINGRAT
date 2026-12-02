@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Product, BlogPost, Testimonial } from '../types';
+import { Product, ProductCategory, BlogPost, Testimonial } from '../types';
 import { BsmLogo } from './BsmLogo';
 import { 
   Settings, 
@@ -61,7 +61,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   // ==========================================
   const [newProdName, setNewProdName] = useState('');
   const [newProdCode, setNewProdCode] = useState('');
-  const [newProdCategory, setNewProdCategory] = useState<'Oli & Pelumas' | 'Busi' | 'Ban' | 'Pengereman' | 'Transmisi'>('Oli & Pelumas');
+  const [newProdCategory, setNewProdCategory] = useState<ProductCategory>('MOTUL');
   const [newProdUnit, setNewProdUnit] = useState<'BOTOL' | 'PCS' | 'DUS'>('BOTOL');
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdSpecs, setNewProdSpecs] = useState<string[]>([
@@ -706,11 +706,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                           onChange={(e) => setNewProdCategory(e.target.value as any)}
                           className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium"
                         >
-                          <option value="Oli & Pelumas">Oli & Pelumas</option>
-                          <option value="Busi">Busi</option>
-                          <option value="Ban">Ban</option>
-                          <option value="Pengereman">Pengereman</option>
-                          <option value="Transmisi">Transmisi</option>
+                          <option value="MOTUL">MOTUL</option>
+                          <option value="IPONE">IPONE</option>
+                          <option value="LONG">LONG</option>
+                          <option value="PRESTISE">PRESTISE</option>
+                          <option value="KENDA">KENDA</option>
+                          <option value="BOSCH">BOSCH</option>
+                          <option value="WIX">WIX</option>
                         </select>
                       </div>
 
@@ -1334,11 +1336,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                     onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value as any })}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium"
                   >
-                    <option value="Oli & Pelumas">Oli & Pelumas</option>
-                    <option value="Busi">Busi</option>
-                    <option value="Ban">Ban</option>
-                    <option value="Pengereman">Pengereman</option>
-                    <option value="Transmisi">Transmisi</option>
+                    <option value="MOTUL">MOTUL</option>
+                    <option value="IPONE">IPONE</option>
+                    <option value="LONG">LONG</option>
+                    <option value="PRESTISE">PRESTISE</option>
+                    <option value="KENDA">KENDA</option>
+                    <option value="BOSCH">BOSCH</option>
+                    <option value="WIX">WIX</option>
                   </select>
                 </div>
 
