@@ -3,8 +3,6 @@ import { BarChart3, Settings, Menu, X, MessageCircle, Lock } from 'lucide-react'
 import { BsmLogo } from './BsmLogo';
 import { PageView } from '../types';
 
-import { visitorTracker } from '../services/realVisitorTracker';
-
 interface HeaderProps {
   activeView: PageView;
   setActiveView: (view: PageView) => void;
@@ -23,8 +21,6 @@ export const Header: React.FC<HeaderProps> = ({
   const handleNavigate = (view: PageView) => {
     setActiveView(view);
     setMobileMenuOpen(false);
-    visitorTracker.trackGoogleEvent('page_view', { page_path: `/${view}` });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navItems: { id: PageView; label: string; badge?: string }[] = [
@@ -45,7 +41,11 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => handleNavigate('home')}
             className="flex items-center gap-2.5 text-left focus:outline-none group shrink-0"
           >
-            <BsmLogo size="md" className="group-hover:scale-105 transition-transform" />
+            <BsmLogo
+              size="md"
+              src="/assets/aistudio/WhatsApp_Image_2026-11-25_at_15.19.29_dff1228a.jpeg"
+              className="group-hover:scale-105 transition-transform"
+            />
             <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 group-hover:text-blue-700 transition-colors">
               PT Bintang Semesta Motor
             </span>

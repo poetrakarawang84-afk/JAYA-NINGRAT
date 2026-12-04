@@ -19,6 +19,61 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const touchStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  const productsRef = useRef(products);
+  productsRef.current = products;
+
+  const openDetailModal = (product: Product) => {
+    setDetailModalProduct(product);
+    window.history.pushState(
+      { ...(window.history.state || { view: 'katalog' }), productDetailId: product.id },
+      '',
+      window.location.hash || '#katalog'
+    );
+  };
+
+  const closeDetailModal = () => {
+    if (window.history.state?.productDetailId) {
+      window.history.back();
+    } else {
+      setDetailModalProduct(null);
+    }
+  };
+
+  const openZoomModal = (product: Product) => {
+    setZoomedProduct(product);
+    window.history.pushState(
+      { ...(window.history.state || { view: 'katalog' }), productZoomId: product.id },
+      '',
+      window.location.hash || '#katalog'
+    );
+  };
+
+  const closeZoomModal = () => {
+    if (window.history.state?.productZoomId) {
+      window.history.back();
+    } else {
+      setZoomedProduct(null);
+    }
+  };
+
+  // Sync product modals with device Back/Forward buttons
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const detailId = event.state?.productDetailId as string | undefined;
+      const zoomId = event.state?.productZoomId as string | undefined;
+
+      setDetailModalProduct(
+        detailId ? productsRef.current.find((p) => p.id === detailId) || null : null
+      );
+      setZoomedProduct(
+        zoomId ? productsRef.current.find((p) => p.id === zoomId) || null : null
+      );
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   // Reset Pan & Zoom when changing product or opening modal
   useEffect(() => {
     setScale(1);
@@ -29,13 +84,16 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setZoomedProduct(null);
-        setDetailModalProduct(null);
+        if (zoomedProduct) {
+          closeZoomModal();
+        } else if (detailModalProduct) {
+          closeDetailModal();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [zoomedProduct, detailModalProduct]);
 
   // Zoom Controllers
   const handleZoomIn = () => {
@@ -192,7 +250,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
             >
               {/* Image Aspect 4:3 with click to zoom preview */}
               <div 
-                onClick={() => setZoomedProduct(product)}
+                onClick={() => openZoomModal(product)}
                 className="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-pointer group/img"
                 title="Klik untuk memperbesar gambar produk"
               >
@@ -243,7 +301,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 <div className="pt-4 border-t border-slate-100">
                   <div className="grid grid-cols-2 gap-2">
                     <button
-                      onClick={() => setDetailModalProduct(product)}
+                      onClick={() => openDetailModal(product)}
                       className="py-2 px-3 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Info className="w-3.5 h-3.5 text-slate-500" />
@@ -290,7 +348,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 </h3>
               </div>
               <button
-                onClick={() => setDetailModalProduct(null)}
+                onClick={closeDetailModal}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
@@ -300,7 +358,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               {/* Product Photo Preview (Click to Zoom) */}
               <div 
-                onClick={() => setZoomedProduct(detailModalProduct)}
+                onClick={() => openZoomModal(detailModalProduct)}
                 className="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200 cursor-pointer group"
                 title="Klik untuk melihat foto resolusi besar"
               >
@@ -357,7 +415,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
 
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
               <button
-                onClick={() => setDetailModalProduct(null)}
+                onClick={closeDetailModal}
                 className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800"
               >
                 Tutup
@@ -365,7 +423,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
               <button
                 onClick={() => {
                   handleInquireProduct(detailModalProduct);
-                  setDetailModalProduct(null);
+                  closeDetailModal();
                 }}
                 className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm"
               >
@@ -382,7 +440,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
       {/* ======================================================== */}
       {zoomedProduct && (
         <div 
-          onClick={() => setZoomedProduct(null)}
+          onClick={closeZoomModal}
           className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-150 select-none"
         >
           <div 
@@ -408,7 +466,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
               {/* Header Right Actions */}
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setZoomedProduct(null)}
+                  onClick={closeZoomModal}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
                   title="Tutup (Esc)"
                 >
@@ -502,7 +560,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
 
               <div className="flex items-center gap-2 ml-auto">
                 <button
-                  onClick={() => setZoomedProduct(null)}
+                  onClick={closeZoomModal}
                   className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
                 >
                   Tutup
@@ -510,7 +568,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 <button
                   onClick={() => {
                     handleInquireProduct(zoomedProduct);
-                    setZoomedProduct(null);
+                    closeZoomModal();
                   }}
                   className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors shadow-sm"
                 >

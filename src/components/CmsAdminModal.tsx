@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Product, ProductCategory, BlogPost, Testimonial } from '../types';
 import { BsmLogo } from './BsmLogo';
 import { 
@@ -78,10 +78,42 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   onConnectCloudAdmin,
   onSyncLocalToCloud
 }) => {
-  const [activeTab, setActiveTab] = useState<'products' | 'blog' | 'testimonials' | 'domain'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'blog' | 'testimonials' | 'domain'>(() => {
+    const tab = window.history.state?.cmsTab;
+    if (tab === 'products' || tab === 'blog' || tab === 'testimonials' || tab === 'domain') {
+      return tab;
+    }
+    return 'products';
+  });
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [cloudErrorMsg, setCloudErrorMsg] = useState<string | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (event.state?.view === 'cms') {
+        const tab = event.state?.cmsTab;
+        if (tab === 'products' || tab === 'blog' || tab === 'testimonials' || tab === 'domain') {
+          setActiveTab(tab);
+        } else {
+          setActiveTab('products');
+        }
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleSelectTab = (tab: 'products' | 'blog' | 'testimonials' | 'domain') => {
+    if (tab !== activeTab) {
+      window.history.pushState(
+        { ...(window.history.state || { view: 'cms' }), view: 'cms', cmsTab: tab },
+        '',
+        '#cms'
+      );
+      setActiveTab(tab);
+    }
+  };
 
   // ==========================================
   // 1. TAMBAH PRODUK STATE
@@ -685,7 +717,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
             {/* Nav Tabs */}
             <div className="flex items-center gap-1.5 bg-slate-800 p-1 rounded-lg">
               <button
-                onClick={() => setActiveTab('products')}
+                onClick={() => handleSelectTab('products')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                   activeTab === 'products'
                     ? 'bg-blue-600 text-white shadow'
@@ -695,7 +727,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                 Katalog Produk ({products.length})
               </button>
               <button
-                onClick={() => setActiveTab('blog')}
+                onClick={() => handleSelectTab('blog')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                   activeTab === 'blog'
                     ? 'bg-blue-600 text-white shadow'
@@ -705,7 +737,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                 Artikel Blog ({blogPosts.length})
               </button>
               <button
-                onClick={() => setActiveTab('testimonials')}
+                onClick={() => handleSelectTab('testimonials')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                   activeTab === 'testimonials'
                     ? 'bg-blue-600 text-white shadow'
@@ -715,7 +747,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                 Testimoni ({testimonials.length})
               </button>
               <button
-                onClick={() => setActiveTab('domain')}
+                onClick={() => handleSelectTab('domain')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
                   activeTab === 'domain'
                     ? 'bg-blue-600 text-white shadow'

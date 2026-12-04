@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BlogPost } from '../types';
 import { Bell, BellRing, BookOpen, Clock, ArrowRight, X, Eye } from 'lucide-react';
 
@@ -13,6 +13,36 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
   const [isSubscribed, setIsSubscribed] = useState<boolean>(() => {
     return localStorage.getItem('bsm_push_subscribed') === 'true';
   });
+
+  const postsRef = useRef(posts);
+  postsRef.current = posts;
+
+  const openPostModal = (post: BlogPost) => {
+    setActivePost(post);
+    window.history.pushState(
+      { ...(window.history.state || { view: 'blog' }), blogPostId: post.id },
+      '',
+      window.location.hash || '#blog'
+    );
+  };
+
+  const closePostModal = () => {
+    if (window.history.state?.blogPostId) {
+      window.history.back();
+    } else {
+      setActivePost(null);
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const postId = event.state?.blogPostId as string | undefined;
+      setActivePost(postId ? postsRef.current.find((p) => p.id === postId) || null : null);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const categories = ['Semua', 'Tips Bengkel', 'Produk & Spek', 'Kabar Perusahaan'];
 
@@ -164,7 +194,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-xs text-slate-500 font-medium">{post.author}</span>
                   <button
-                    onClick={() => setActivePost(post)}
+                    onClick={() => openPostModal(post)}
                     className="text-xs font-semibold text-blue-700 hover:text-blue-800 flex items-center gap-1 hover:underline"
                   >
                     <span>Baca Selengkapnya</span>
@@ -186,7 +216,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
                 {activePost.category}
               </span>
               <button
-                onClick={() => setActivePost(null)}
+                onClick={closePostModal}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
@@ -230,7 +260,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
 
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
               <button
-                onClick={() => setActivePost(null)}
+                onClick={closePostModal}
                 className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800"
               >
                 Tutup Artikel

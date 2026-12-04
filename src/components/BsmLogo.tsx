@@ -4,12 +4,14 @@ interface BsmLogoProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'image' | 'vector' | 'auto';
+  src?: string;
 }
 
 export const BsmLogo: React.FC<BsmLogoProps> = ({ 
   className = '', 
   size = 'md',
-  variant = 'auto'
+  variant = 'auto',
+  src = '/src/assets/images/pt_bsm_logo_1790669775414.jpg'
 }) => {
   const sizeMap = {
     sm: 'w-7 h-7',
@@ -24,7 +26,7 @@ export const BsmLogo: React.FC<BsmLogoProps> = ({
     <div className={`relative inline-flex items-center justify-center shrink-0 ${currentSizeClass} ${className}`}>
       {/* Official Image Asset */}
       <img
-        src="/src/assets/images/pt_bsm_logo_1790669775414.jpg"
+        src={src}
         alt="Logo Resmi PT Bintang Semesta Motor (BSM)"
         className="w-full h-full object-contain rounded-md drop-shadow-sm"
         onError={(e) => {

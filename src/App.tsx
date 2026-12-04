@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Product, Testimonial, BlogPost, PageView } from './types';
 import { 
   INITIAL_PRODUCTS, 
@@ -43,9 +43,47 @@ import {
   Heart
 } from 'lucide-react';
 
+const VALID_PAGE_VIEWS: PageView[] = [
+  'home',
+  'katalog',
+  'testimoni',
+  'blog',
+  'kontak',
+  'cms',
+  'analytics',
+  'domain'
+];
+
+const parseViewFromLocation = (): PageView => {
+  if (typeof window === 'undefined') return 'home';
+  const stateView = window.history.state?.view;
+  if (typeof stateView === 'string' && VALID_PAGE_VIEWS.includes(stateView as PageView)) {
+    return stateView as PageView;
+  }
+  const rawHash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  if (rawHash === 'beranda') return 'home';
+  if (VALID_PAGE_VIEWS.includes(rawHash as PageView)) {
+    return rawHash as PageView;
+  }
+  return 'home';
+};
+
+const getUrlForView = (view: PageView): string => {
+  if (typeof window === 'undefined') return '/';
+  return view === 'home'
+    ? `${window.location.pathname}${window.location.search}`
+    : `#${view}`;
+};
+
 export default function App() {
   // Navigation View State (Separate Pages for Company Profile & Products)
-  const [activeView, setActiveView] = useState<PageView>('home');
+  const [activeView, setActiveView] = useState<PageView>(() => {
+    const initial = parseViewFromLocation();
+    if (initial === 'cms' && sessionStorage.getItem('bsm_admin_auth') !== 'true') {
+      return 'home';
+    }
+    return initial;
+  });
 
   // CMS Admin Authentication Gate State
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
@@ -59,6 +97,49 @@ export default function App() {
     firebaseUser?.emailVerified &&
       firebaseUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
   );
+  const isCloudAdminRef = useRef(isCloudAdmin);
+  isCloudAdminRef.current = isCloudAdmin;
+
+  // Browser History & Device Back Button Synchronization
+  useEffect(() => {
+    const initialUrl = getUrlForView(activeView);
+    window.history.replaceState({ view: activeView }, '', initialUrl);
+
+    const handlePopState = (event: PopStateEvent) => {
+      const stateView = event.state?.view;
+      let nextView: PageView = 'home';
+
+      if (typeof stateView === 'string' && VALID_PAGE_VIEWS.includes(stateView as PageView)) {
+        nextView = stateView as PageView;
+      } else {
+        const rawHash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+        if (rawHash === 'beranda') {
+          nextView = 'home';
+        } else if (VALID_PAGE_VIEWS.includes(rawHash as PageView)) {
+          nextView = rawHash as PageView;
+        }
+      }
+
+      const canAccessCms =
+        sessionStorage.getItem('bsm_admin_auth') === 'true' || isCloudAdminRef.current;
+
+      if (nextView === 'cms' && !canAccessCms) {
+        nextView = 'home';
+        window.history.replaceState({ view: 'home' }, '', getUrlForView('home'));
+      }
+
+      setActiveView((prev) => {
+        if (prev !== nextView) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return nextView;
+      });
+      setIsLoginModalOpen(Boolean(event.state?.loginModal));
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Master Data State (Local cache fallback + Real-Time Firestore Cloud Sync)
   const [products, setProducts] = useState<Product[]>(() => {
@@ -293,17 +374,55 @@ export default function App() {
     handleTriggerNotification('Data Direset', 'Semua katalog dan konten telah dikembalikan ke default.');
   };
 
+  const navigateTo = (view: PageView) => {
+    const hasOverlayInHistory = Boolean(
+      window.history.state?.loginModal ||
+      window.history.state?.productDetailId ||
+      window.history.state?.productZoomId ||
+      window.history.state?.blogPostId
+    );
+
+    if (view !== activeView || hasOverlayInHistory) {
+      window.history.pushState({ view }, '', getUrlForView(view));
+    }
+
+    setIsLoginModalOpen(false);
+    setActiveView(view);
+    visitorTracker.trackGoogleEvent('page_view', {
+      page_title: `PT BSM - ${view.toUpperCase()}`,
+      page_path: `/${view}`
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Auth Gate Handlers for CMS
   const handleRequestOpenCms = () => {
     if (sessionStorage.getItem('bsm_admin_auth') === 'true' || isCloudAdmin) {
-      setActiveView('cms');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateTo('cms');
     } else {
+      window.history.pushState(
+        { view: activeView, loginModal: true },
+        '',
+        getUrlForView(activeView)
+      );
       setIsLoginModalOpen(true);
     }
   };
 
+  const handleCloseLoginModal = () => {
+    if (window.history.state?.loginModal) {
+      window.history.back();
+    } else {
+      setIsLoginModalOpen(false);
+    }
+  };
+
   const handleLoginSuccess = () => {
+    if (window.history.state?.loginModal) {
+      window.history.replaceState({ view: 'cms' }, '', getUrlForView('cms'));
+    } else if (activeView !== 'cms') {
+      window.history.pushState({ view: 'cms' }, '', getUrlForView('cms'));
+    }
     setIsAdminAuthenticated(true);
     setIsLoginModalOpen(false);
     setActiveView('cms');
@@ -319,18 +438,8 @@ export default function App() {
       // Ignore signout warning
     }
     setIsAdminAuthenticated(false);
-    setActiveView('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('home');
     handleTriggerNotification('Sesi Ditutup', 'Panel CMS telah dikunci kembali untuk keamanan data.');
-  };
-
-  const navigateTo = (view: PageView) => {
-    setActiveView(view);
-    visitorTracker.trackGoogleEvent('page_view', {
-      page_title: `PT BSM - ${view.toUpperCase()}`,
-      page_path: `/${view}`
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // 4 Produk Terpopuler untuk Teaser di Halaman Beranda
@@ -341,7 +450,7 @@ export default function App() {
       {/* Top Bar Navigation */}
       <Header 
         activeView={activeView} 
-        setActiveView={setActiveView} 
+        setActiveView={navigateTo} 
         activeLiveUsers={activeLiveUsers}
         onOpenCms={handleRequestOpenCms}
       />
@@ -349,7 +458,7 @@ export default function App() {
       {/* Admin Login Verification Gate Modal */}
       <AdminLoginModal
         isOpen={isLoginModalOpen}
-        onClose={() => setIsLoginModalOpen(false)}
+        onClose={handleCloseLoginModal}
         onSuccess={handleLoginSuccess}
       />
 
