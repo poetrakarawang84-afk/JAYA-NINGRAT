@@ -18,6 +18,16 @@ import { Footer } from './components/Footer';
 import { NotificationToast } from './components/NotificationToast';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { visitorTracker } from './services/realVisitorTracker';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { auth, ADMIN_EMAIL, signInWithGooglePopup, signOutFirebase } from './firebase';
+import {
+  subscribeProducts,
+  subscribeBlogPosts,
+  subscribeTestimonials,
+  createTestimonialInFirestore,
+  seedCloudCollectionsIfEmpty,
+  syncMissingLocalItemsToCloud
+} from './services/firestoreCatalogService';
 import { 
   ArrowRight, 
   ShieldCheck, 
@@ -43,7 +53,14 @@ export default function App() {
   });
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
-  // Master Data State with LocalStorage Persistence
+  // Firebase Auth State (untuk Sinkronisasi Cloud Antar Perangkat)
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(() => auth.currentUser);
+  const isCloudAdmin = Boolean(
+    firebaseUser?.emailVerified &&
+      firebaseUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+  );
+
+  // Master Data State (Local cache fallback + Real-Time Firestore Cloud Sync)
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('bsm_custom_products');
     if (!saved) return INITIAL_PRODUCTS;
@@ -74,13 +91,84 @@ export default function App() {
 
   const [testimonials, setTestimonials] = useState<Testimonial[]>(() => {
     const saved = localStorage.getItem('bsm_custom_testimonials');
-    return saved ? JSON.parse(saved) : INITIAL_TESTIMONIALS;
+    try {
+      return saved ? JSON.parse(saved) : INITIAL_TESTIMONIALS;
+    } catch {
+      return INITIAL_TESTIMONIALS;
+    }
   });
 
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>(() => {
     const saved = localStorage.getItem('bsm_custom_blog_posts');
-    return saved ? JSON.parse(saved) : INITIAL_BLOG_POSTS;
+    try {
+      return saved ? JSON.parse(saved) : INITIAL_BLOG_POSTS;
+    } catch {
+      return INITIAL_BLOG_POSTS;
+    }
   });
+
+  // Pemantauan Auth Firebase & Real-Time Firestore Subscriptions (Sync Antar Semua Perangkat)
+  useEffect(() => {
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      if (
+        user?.emailVerified &&
+        user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+      ) {
+        sessionStorage.setItem('bsm_admin_auth', 'true');
+        setIsAdminAuthenticated(true);
+      }
+    });
+
+    const unsubProducts = subscribeProducts((cloudProducts, isFromCloud) => {
+      if (isFromCloud) {
+        setProducts(cloudProducts);
+        try {
+          localStorage.setItem('bsm_custom_products', JSON.stringify(cloudProducts));
+        } catch {
+          // Ignore storage quota warning if many high-res images cached
+        }
+      }
+    });
+
+    const unsubBlogs = subscribeBlogPosts((cloudBlogs, isFromCloud) => {
+      if (isFromCloud) {
+        setBlogPosts(cloudBlogs);
+        try {
+          localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(cloudBlogs));
+        } catch {
+          // Ignore storage quota warning
+        }
+      }
+    });
+
+    const unsubTestimonials = subscribeTestimonials((cloudTestimonials, isFromCloud) => {
+      if (isFromCloud) {
+        setTestimonials(cloudTestimonials);
+        try {
+          localStorage.setItem('bsm_custom_testimonials', JSON.stringify(cloudTestimonials));
+        } catch {
+          // Ignore storage quota warning
+        }
+      }
+    });
+
+    return () => {
+      unsubAuth();
+      unsubProducts();
+      unsubBlogs();
+      unsubTestimonials();
+    };
+  }, []);
+
+  // Otomatis inisialisasi data ke Cloud saat Admin pertama kali login & koleksi Firestore masih kosong
+  useEffect(() => {
+    if (isCloudAdmin && firebaseUser?.uid) {
+      seedCloudCollectionsIfEmpty(firebaseUser.uid, products, blogPosts, testimonials).catch(
+        (err) => console.error('Cloud seed warning:', err)
+      );
+    }
+  }, [isCloudAdmin, firebaseUser?.uid]);
 
   // Pemantauan Pengunjung Riil Real-Time Terintegrasi Google Analytics 4 (GA4)
   const [activeLiveUsers, setActiveLiveUsers] = useState<number>(() => visitorTracker.getActiveLiveCount());
@@ -121,16 +209,78 @@ export default function App() {
     }, 6000);
   };
 
-  const handleAddTestimonial = (testi: Omit<Testimonial, 'id' | 'date'>) => {
+  const handleConnectCloudAdmin = async (): Promise<{ uid: string; email: string } | null> => {
+    try {
+      const user = await signInWithGooglePopup();
+      if (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        setFirebaseUser(user);
+        handleTriggerNotification(
+          'Cloud Sync Terhubung!',
+          `Akun admin ${user.email} aktif. Perubahan akan tampil di semua perangkat.`
+        );
+        return { uid: user.uid, email: user.email };
+      } else {
+        await signOutFirebase();
+        handleTriggerNotification(
+          'Akses Ditolak',
+          `Gunakan akun Google resmi admin (${ADMIN_EMAIL}) untuk sinkronisasi cloud.`
+        );
+        return null;
+      }
+    } catch {
+      handleTriggerNotification(
+        'Login Dibatalkan',
+        'Silakan izinkan jendela login Google untuk mengaktifkan sinkronisasi antar perangkat.'
+      );
+      return null;
+    }
+  };
+
+  const handleGoogleVerifyForVisitor = async (): Promise<boolean> => {
+    try {
+      const user = await signInWithGooglePopup();
+      setFirebaseUser(user);
+      return Boolean(user.emailVerified);
+    } catch {
+      handleTriggerNotification(
+        'Verifikasi Diperlukan',
+        'Login Google diperlukan untuk mempublikasikan ulasan ke database resmi.'
+      );
+      return false;
+    }
+  };
+
+  const handleSyncLocalToCloud = async (uid: string) => {
+    await syncMissingLocalItemsToCloud(uid, products, blogPosts, testimonials);
+  };
+
+  const handleAddTestimonial = async (testi: Omit<Testimonial, 'id' | 'date'>): Promise<boolean> => {
     const newTestimonial: Testimonial = {
       ...testi,
       id: `testi-${Date.now()}`,
       date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
     };
+
+    const currentUid = auth.currentUser?.uid;
+    if (currentUid && auth.currentUser?.emailVerified) {
+      try {
+        await createTestimonialInFirestore(newTestimonial, currentUid);
+        const updated = [newTestimonial, ...testimonials];
+        setTestimonials(updated);
+        localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
+        handleTriggerNotification('Ulasan Dipublikasikan!', 'Ulasan Anda telah tersimpan di Cloud & tampil di semua perangkat.');
+        return true;
+      } catch {
+        handleTriggerNotification('Gagal Menyimpan Ulasan', 'Silakan coba lagi beberapa saat.');
+        return false;
+      }
+    }
+
     const updated = [newTestimonial, ...testimonials];
     setTestimonials(updated);
     localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
     handleTriggerNotification('Ulasan Diterima!', 'Terima kasih atas testimoni kemitraan bersama PT BSM.');
+    return true;
   };
 
   const handleResetDefaults = () => {
@@ -145,7 +295,7 @@ export default function App() {
 
   // Auth Gate Handlers for CMS
   const handleRequestOpenCms = () => {
-    if (sessionStorage.getItem('bsm_admin_auth') === 'true') {
+    if (sessionStorage.getItem('bsm_admin_auth') === 'true' || isCloudAdmin) {
       setActiveView('cms');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -161,8 +311,13 @@ export default function App() {
     handleTriggerNotification('Akses Terverifikasi', 'Selamat datang di Panel Manajemen Konten (CMS) PT BSM.');
   };
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
     sessionStorage.removeItem('bsm_admin_auth');
+    try {
+      await signOutFirebase();
+    } catch {
+      // Ignore signout warning
+    }
     setIsAdminAuthenticated(false);
     setActiveView('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -598,6 +753,8 @@ export default function App() {
             <TestimonialGallery
               testimonials={testimonials}
               onAddTestimonial={handleAddTestimonial}
+              isSignedInWithGoogle={Boolean(firebaseUser?.emailVerified)}
+              onGoogleVerify={handleGoogleVerifyForVisitor}
             />
           </div>
         )}
@@ -637,6 +794,11 @@ export default function App() {
             onClose={() => navigateTo('home')}
             onResetDefaults={handleResetDefaults}
             onLogout={handleAdminLogout}
+            isCloudAdmin={isCloudAdmin}
+            cloudAdminEmail={firebaseUser?.email || null}
+            cloudAdminUid={firebaseUser?.uid || null}
+            onConnectCloudAdmin={handleConnectCloudAdmin}
+            onSyncLocalToCloud={handleSyncLocalToCloud}
           />
         )}
 

@@ -19,9 +19,24 @@ import {
   KeyRound,
   LogOut,
   AlertTriangle,
-  Globe
+  Globe,
+  Cloud,
+  CloudOff,
+  Loader2,
+  RefreshCw
 } from 'lucide-react';
 import { DomainSetupGuide } from './DomainSetupGuide';
+import {
+  createProductInFirestore,
+  updateProductInFirestore,
+  deleteProductInFirestore,
+  createBlogPostInFirestore,
+  updateBlogPostInFirestore,
+  deleteBlogPostInFirestore,
+  updateTestimonialInFirestore,
+  deleteTestimonialInFirestore,
+  resetAllCloudCollectionsToDefault
+} from '../services/firestoreCatalogService';
 
 interface DeleteConfirmState {
   type: 'product' | 'blog' | 'testimonial' | 'reset';
@@ -38,8 +53,13 @@ interface CmsAdminModalProps {
   testimonials: Testimonial[];
   setTestimonials: React.Dispatch<React.SetStateAction<Testimonial[]>>;
   onClose: () => void;
-  onResetDefaults: () => void;
+  onResetDefaults: () => Promise<void> | void;
   onLogout: () => void;
+  isCloudAdmin?: boolean;
+  cloudAdminEmail?: string | null;
+  cloudAdminUid?: string | null;
+  onConnectCloudAdmin?: () => Promise<{ uid: string; email: string } | null>;
+  onSyncLocalToCloud?: (uid: string) => Promise<void>;
 }
 
 export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
@@ -51,10 +71,17 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   setTestimonials,
   onClose,
   onResetDefaults,
-  onLogout
+  onLogout,
+  isCloudAdmin = false,
+  cloudAdminEmail = null,
+  cloudAdminUid = null,
+  onConnectCloudAdmin,
+  onSyncLocalToCloud
 }) => {
   const [activeTab, setActiveTab] = useState<'products' | 'blog' | 'testimonials' | 'domain'>('products');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [cloudErrorMsg, setCloudErrorMsg] = useState<string | null>(null);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
 
   // ==========================================
   // 1. TAMBAH PRODUK STATE
@@ -138,11 +165,32 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   };
 
   const triggerFeedback = (msg: string) => {
+    setCloudErrorMsg(null);
     setSaveSuccessMsg(msg);
-    setTimeout(() => setSaveSuccessMsg(null), 3500);
+    setTimeout(() => setSaveSuccessMsg(null), 4000);
   };
 
-  // Helper kompresi gambar agar tetap ringan disimpan di browser & cepat dimuat
+  const triggerCloudError = (msg: string) => {
+    setCloudErrorMsg(msg);
+  };
+
+  const ensureCloudAdminUid = async (): Promise<string | null> => {
+    if (isCloudAdmin && cloudAdminUid) {
+      return cloudAdminUid;
+    }
+    if (onConnectCloudAdmin) {
+      const connected = await onConnectCloudAdmin();
+      if (connected?.uid) {
+        return connected.uid;
+      }
+    }
+    triggerCloudError(
+      'Diperlukan login akun Google Admin (bintangsemestamotor01@gmail.com) agar data tersimpan ke Cloud Database dan muncul di semua perangkat.'
+    );
+    return null;
+  };
+
+  // Helper kompresi gambar agar ringan disimpan di Cloud Database Firestore (< 500 KB) & cepat dimuat
   const processImageFile = (file: File, callback: (dataUrl: string) => void, setLoading: (l: boolean) => void) => {
     setLoading(true);
     const reader = new FileReader();
@@ -152,7 +200,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
-        const maxDim = 800;
+        const maxDim = 640;
 
         if (width > height && width > maxDim) {
           height = Math.round((height * maxDim) / width);
@@ -167,10 +215,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.85);
+          let compressed = canvas.toDataURL('image/jpeg', 0.75);
+          if (compressed.length > 450000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.55);
+          }
           callback(compressed);
         } else {
-          callback(e.target?.result as string);
+          callback((e.target?.result as string).slice(0, 500000));
         }
         setLoading(false);
       };
@@ -231,63 +282,85 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   };
 
   // ------------------------------------------
-  // ACTION: TAMBAH PRODUK
+  // ACTION: TAMBAH PRODUK (CLOUD + LOKAL)
   // ------------------------------------------
-  const handleAddProduct = (e: React.FormEvent) => {
+  const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProdName || !newProdCode) return;
 
-    const validSpecs = newProdSpecs.map((s) => s.trim()).filter((s) => s.length > 0);
+    setIsSyncingCloud(true);
+    try {
+      const uid = await ensureCloudAdminUid();
+      if (!uid) return;
 
-    const newProd: Product = {
-      id: `prod-${Date.now()}`,
-      code: newProdCode.toUpperCase().trim(),
-      name: newProdName.trim(),
-      category: newProdCategory,
-      unit: newProdUnit,
-      price: 0,
-      stock: 0,
-      minOrder: 1,
-      description: newProdDesc || 'Suku cadang motor presisi tinggi garansi resmi PT BSM.',
-      specs: validSpecs.length > 0 ? validSpecs : ['Kualitas Standar OEM', 'Garansi Resmi Pabrik'],
-      image: newProdImage || '/src/assets/images/bsm_product_oil_1790577728878.jpg',
-      isPopular: false
-    };
+      const validSpecs = newProdSpecs.map((s) => s.trim()).filter((s) => s.length > 0);
 
-    const updated = [newProd, ...products];
-    setProducts(updated);
-    localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
+      const newProd: Product = {
+        id: `prod-${Date.now()}`,
+        code: newProdCode.toUpperCase().trim(),
+        name: newProdName.trim(),
+        category: newProdCategory,
+        unit: newProdUnit,
+        price: 0,
+        stock: 0,
+        minOrder: 1,
+        description: newProdDesc || 'Suku cadang motor presisi tinggi garansi resmi PT BSM.',
+        specs: validSpecs.length > 0 ? validSpecs : ['Kualitas Standar OEM', 'Garansi Resmi Pabrik'],
+        image: newProdImage || '/src/assets/images/bsm_product_oil_1790577728878.jpg',
+        isPopular: false
+      };
 
-    // Reset Form
-    setNewProdName('');
-    setNewProdCode('');
-    setNewProdDesc('');
-    setNewProdSpecs(['Kualitas Standar OEM', 'Garansi Resmi Pabrik', 'Lolos Uji Durabilitas']);
-    setImageFileName('');
-    setNewProdImage('/src/assets/images/bsm_product_oil_1790577728878.jpg');
-    if (fileInputRef.current) fileInputRef.current.value = '';
+      await createProductInFirestore(newProd, uid);
+      const updated = [newProd, ...products];
+      setProducts(updated);
+      localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
 
-    triggerFeedback('Produk baru berhasil ditambahkan ke katalog!');
+      // Reset Form
+      setNewProdName('');
+      setNewProdCode('');
+      setNewProdDesc('');
+      setNewProdSpecs(['Kualitas Standar OEM', 'Garansi Resmi Pabrik', 'Lolos Uji Durabilitas']);
+      setImageFileName('');
+      setNewProdImage('/src/assets/images/bsm_product_oil_1790577728878.jpg');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+
+      triggerFeedback('Produk baru berhasil diupload ke Cloud Database & langsung tampil di semua perangkat!');
+    } catch (err) {
+      triggerCloudError('Gagal menyimpan produk ke Cloud Database. Pastikan akun Google Admin aktif dan koneksi internet stabil.');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   // ------------------------------------------
   // ACTION: SIMPAN EDIT PRODUK
   // ------------------------------------------
-  const handleSaveEditedProduct = (e: React.FormEvent) => {
+  const handleSaveEditedProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
 
-    const validSpecs = (editingProduct.specs || []).map((s) => s.trim()).filter((s) => s.length > 0);
-    const productToSave: Product = {
-      ...editingProduct,
-      specs: validSpecs.length > 0 ? validSpecs : ['Standar Mutu OEM Resmi']
-    };
+    setIsSyncingCloud(true);
+    try {
+      const uid = await ensureCloudAdminUid();
+      if (!uid) return;
 
-    const updated = products.map((p) => (p.id === productToSave.id ? productToSave : p));
-    setProducts(updated);
-    localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
-    setEditingProduct(null);
-    triggerFeedback(`Perubahan produk [${editingProduct.name}] berhasil disimpan!`);
+      const validSpecs = (editingProduct.specs || []).map((s) => s.trim()).filter((s) => s.length > 0);
+      const productToSave: Product = {
+        ...editingProduct,
+        specs: validSpecs.length > 0 ? validSpecs : ['Standar Mutu OEM Resmi']
+      };
+
+      await updateProductInFirestore(productToSave, uid);
+      const updated = products.map((p) => (p.id === productToSave.id ? productToSave : p));
+      setProducts(updated);
+      localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
+      setEditingProduct(null);
+      triggerFeedback(`Perubahan produk [${editingProduct.name}] berhasil disinkronkan ke semua perangkat!`);
+    } catch {
+      triggerCloudError('Gagal memperbarui produk di Cloud Database.');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   const handleDeleteProduct = (id: string) => {
@@ -303,50 +376,72 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   // ------------------------------------------
   // ACTION: TAMBAH BLOG
   // ------------------------------------------
-  const handleAddBlogPost = (e: React.FormEvent) => {
+  const handleAddBlogPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBlogTitle || !newBlogContent) return;
 
-    const newPost: BlogPost = {
-      id: `post-${Date.now()}`,
-      slug: newBlogTitle.toLowerCase().replace(/\s+/g, '-').slice(0, 40),
-      title: newBlogTitle,
-      excerpt: newBlogExcerpt || newBlogContent.slice(0, 120) + '...',
-      content: newBlogContent,
-      category: newBlogCategory,
-      author: 'Tim Editorial PT BSM',
-      date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-      readTime: '3 menit baca',
-      coverImage: newBlogCover,
-      tags: ['Update Resmi', 'Otomotif'],
-      views: 12
-    };
+    setIsSyncingCloud(true);
+    try {
+      const uid = await ensureCloudAdminUid();
+      if (!uid) return;
 
-    const updated = [newPost, ...blogPosts];
-    setBlogPosts(updated);
-    localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(updated));
+      const newPost: BlogPost = {
+        id: `post-${Date.now()}`,
+        slug: newBlogTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || `post-${Date.now()}`,
+        title: newBlogTitle,
+        excerpt: newBlogExcerpt || newBlogContent.slice(0, 120) + '...',
+        content: newBlogContent,
+        category: newBlogCategory,
+        author: 'Tim Editorial PT BSM',
+        date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+        readTime: '3 menit baca',
+        coverImage: newBlogCover,
+        tags: ['Update Resmi', 'Otomotif'],
+        views: 12
+      };
 
-    setNewBlogTitle('');
-    setNewBlogExcerpt('');
-    setNewBlogContent('');
-    setBlogCoverFileName('');
-    setNewBlogCover('/src/assets/images/bsm_hero_warehouse_1790577715463.jpg');
-    if (blogFileInputRef.current) blogFileInputRef.current.value = '';
-    triggerFeedback('Artikel blog baru berhasil dipublikasikan!');
+      await createBlogPostInFirestore(newPost, uid);
+      const updated = [newPost, ...blogPosts];
+      setBlogPosts(updated);
+      localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(updated));
+
+      setNewBlogTitle('');
+      setNewBlogExcerpt('');
+      setNewBlogContent('');
+      setBlogCoverFileName('');
+      setNewBlogCover('/src/assets/images/bsm_hero_warehouse_1790577715463.jpg');
+      if (blogFileInputRef.current) blogFileInputRef.current.value = '';
+      triggerFeedback('Artikel blog baru berhasil dipublikasikan ke Cloud Database!');
+    } catch {
+      triggerCloudError('Gagal mempublikasikan artikel ke Cloud Database.');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   // ------------------------------------------
   // ACTION: SIMPAN EDIT BLOG
   // ------------------------------------------
-  const handleSaveEditedBlogPost = (e: React.FormEvent) => {
+  const handleSaveEditedBlogPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingBlogPost) return;
 
-    const updated = blogPosts.map((post) => (post.id === editingBlogPost.id ? editingBlogPost : post));
-    setBlogPosts(updated);
-    localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(updated));
-    setEditingBlogPost(null);
-    triggerFeedback(`Artikel "${editingBlogPost.title}" berhasil diperbarui!`);
+    setIsSyncingCloud(true);
+    try {
+      const uid = await ensureCloudAdminUid();
+      if (!uid) return;
+
+      await updateBlogPostInFirestore(editingBlogPost, uid);
+      const updated = blogPosts.map((post) => (post.id === editingBlogPost.id ? editingBlogPost : post));
+      setBlogPosts(updated);
+      localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(updated));
+      setEditingBlogPost(null);
+      triggerFeedback(`Artikel "${editingBlogPost.title}" berhasil diperbarui di Cloud!`);
+    } catch {
+      triggerCloudError('Gagal memperbarui artikel di Cloud Database.');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   const handleDeleteBlogPost = (id: string) => {
@@ -362,15 +457,26 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   // ------------------------------------------
   // ACTION: SIMPAN EDIT TESTIMONIAL
   // ------------------------------------------
-  const handleSaveEditedTestimonial = (e: React.FormEvent) => {
+  const handleSaveEditedTestimonial = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTestimonial) return;
 
-    const updated = testimonials.map((t) => (t.id === editingTestimonial.id ? editingTestimonial : t));
-    setTestimonials(updated);
-    localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
-    setEditingTestimonial(null);
-    triggerFeedback(`Testimoni dari ${editingTestimonial.author} berhasil diperbarui!`);
+    setIsSyncingCloud(true);
+    try {
+      const uid = await ensureCloudAdminUid();
+      if (!uid) return;
+
+      await updateTestimonialInFirestore(editingTestimonial, uid);
+      const updated = testimonials.map((t) => (t.id === editingTestimonial.id ? editingTestimonial : t));
+      setTestimonials(updated);
+      localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
+      setEditingTestimonial(null);
+      triggerFeedback(`Testimoni dari ${editingTestimonial.author} berhasil diperbarui di Cloud!`);
+    } catch {
+      triggerCloudError('Gagal memperbarui testimoni di Cloud Database.');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   const handleDeleteTestimonial = (id: string) => {
@@ -387,39 +493,52 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
     setDeleteConfirm({
       type: 'reset',
       name: 'Reset Semua Data ke Default Pabrik',
-      details: 'Semua katalog produk, artikel berita, dan ulasan akan dikembalikan ke setelan awal pabrik.'
+      details: 'Semua katalog produk, artikel berita, dan ulasan akan dikembalikan ke setelan awal pabrik di semua perangkat.'
     });
   };
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!deleteConfirm) return;
+    setIsSyncingCloud(true);
 
-    if (deleteConfirm.type === 'product' && deleteConfirm.id) {
-      const targetId = deleteConfirm.id;
-      const targetName = deleteConfirm.name;
-      const updated = products.filter((p) => p.id !== targetId);
-      setProducts(updated);
-      localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
-      triggerFeedback(`Produk "${targetName}" berhasil dihapus.`);
-    } else if (deleteConfirm.type === 'blog' && deleteConfirm.id) {
-      const targetId = deleteConfirm.id;
-      const targetTitle = deleteConfirm.name;
-      const updated = blogPosts.filter((p) => p.id !== targetId);
-      setBlogPosts(updated);
-      localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(updated));
-      triggerFeedback(`Artikel "${targetTitle}" berhasil dihapus.`);
-    } else if (deleteConfirm.type === 'testimonial' && deleteConfirm.id) {
-      const targetId = deleteConfirm.id;
-      const updated = testimonials.filter((t) => t.id !== targetId);
-      setTestimonials(updated);
-      localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
-      triggerFeedback('Ulasan berhasil dihapus.');
-    } else if (deleteConfirm.type === 'reset') {
-      onResetDefaults();
-      triggerFeedback('Semua data berhasil dikembalikan ke default pabrik.');
+    try {
+      const uid = await ensureCloudAdminUid();
+      if (!uid) return;
+
+      if (deleteConfirm.type === 'product' && deleteConfirm.id) {
+        const targetId = deleteConfirm.id;
+        const targetName = deleteConfirm.name;
+        await deleteProductInFirestore(targetId);
+        const updated = products.filter((p) => p.id !== targetId);
+        setProducts(updated);
+        localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
+        triggerFeedback(`Produk "${targetName}" berhasil dihapus dari Cloud & semua perangkat.`);
+      } else if (deleteConfirm.type === 'blog' && deleteConfirm.id) {
+        const targetId = deleteConfirm.id;
+        const targetTitle = deleteConfirm.name;
+        await deleteBlogPostInFirestore(targetId);
+        const updated = blogPosts.filter((p) => p.id !== targetId);
+        setBlogPosts(updated);
+        localStorage.setItem('bsm_custom_blog_posts', JSON.stringify(updated));
+        triggerFeedback(`Artikel "${targetTitle}" berhasil dihapus dari Cloud.`);
+      } else if (deleteConfirm.type === 'testimonial' && deleteConfirm.id) {
+        const targetId = deleteConfirm.id;
+        await deleteTestimonialInFirestore(targetId);
+        const updated = testimonials.filter((t) => t.id !== targetId);
+        setTestimonials(updated);
+        localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
+        triggerFeedback('Ulasan berhasil dihapus dari Cloud.');
+      } else if (deleteConfirm.type === 'reset') {
+        await resetAllCloudCollectionsToDefault(uid);
+        await onResetDefaults();
+        triggerFeedback('Semua data berhasil dikembalikan ke default pabrik di semua perangkat.');
+      }
+    } catch {
+      triggerCloudError('Gagal memproses penghapusan / reset pada Cloud Database.');
+    } finally {
+      setIsSyncingCloud(false);
+      setDeleteConfirm(null);
     }
-
-    setDeleteConfirm(null);
   };
 
   return (
@@ -464,6 +583,81 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Cloud Sync Status Banner */}
+        {isCloudAdmin ? (
+          <div className="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5 text-xs text-emerald-900">
+              <div className="p-1.5 rounded-lg bg-emerald-600 text-white">
+                <Cloud className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="font-bold">Sinkronisasi Cloud Real-Time Aktif ({cloudAdminEmail})</p>
+                <p className="text-[11px] text-emerald-700">
+                  Semua produk, foto, artikel, & ulasan yang Anda simpan langsung tampil di HP, tablet, dan komputer lain.
+                </p>
+              </div>
+            </div>
+            {onSyncLocalToCloud && cloudAdminUid && (
+              <button
+                type="button"
+                disabled={isSyncingCloud}
+                onClick={async () => {
+                  setIsSyncingCloud(true);
+                  try {
+                    await onSyncLocalToCloud(cloudAdminUid);
+                    triggerFeedback('Semua data lokal di perangkat ini berhasil disinkronkan ke Cloud Database!');
+                  } catch {
+                    triggerCloudError('Gagal menyinkronkan data lokal ke Cloud.');
+                  } finally {
+                    setIsSyncingCloud(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-[11px] font-bold shadow-xs transition-colors"
+              >
+                {isSyncingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                <span>Push Data Perangkat Ini ke Cloud</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mb-4 p-4 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5 text-xs text-amber-950">
+              <div className="p-2 rounded-lg bg-amber-500 text-white shrink-0">
+                <CloudOff className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="font-bold">Sinkronisasi Cloud Belum Terhubung (Anda Masuk via PIN)</p>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  Hubungkan akun Google Admin (<code className="font-mono font-bold">bintangsemestamotor01@gmail.com</code>) agar produk yang diupload tampil di perangkat lain.
+                </p>
+              </div>
+            </div>
+            {onConnectCloudAdmin && (
+              <button
+                type="button"
+                onClick={() => onConnectCloudAdmin()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-colors"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                <span>Hubungkan Akun Google Admin</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Cloud Error Alert */}
+        {cloudErrorMsg && (
+          <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center justify-between gap-2 shadow-sm">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{cloudErrorMsg}</span>
+            </div>
+            <button onClick={() => setCloudErrorMsg(null)} className="text-rose-500 hover:text-rose-700">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Success Alert */}
         {saveSuccessMsg && (

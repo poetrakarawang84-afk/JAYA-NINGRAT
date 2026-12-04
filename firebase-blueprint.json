@@ -1,0 +1,303 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Suku cadang dan pelumas resmi PT Bintang Semesta Motor yang ditampilkan pada katalog lintas perangkat.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": ["MOTUL", "IPONE", "LONG", "PRESTISE", "KENDA", "BOSCH", "WIX"]
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["BOTOL", "PCS", "DUS"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "number"
+        },
+        "minOrder": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "specs": {
+          "type": "array"
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 600000
+        },
+        "isPopular": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "category",
+        "unit",
+        "price",
+        "stock",
+        "minOrder",
+        "description",
+        "specs",
+        "image",
+        "isPopular",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Artikel berita dan edukasi bengkel resmi PT BSM.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Tips Bengkel", "Produk & Spek", "Kabar Perusahaan", "Distribusi"]
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "readTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 600000
+        },
+        "tags": {
+          "type": "array"
+        },
+        "views": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "excerpt",
+        "content",
+        "category",
+        "author",
+        "date",
+        "readTime",
+        "coverImage",
+        "tags",
+        "views",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Testimoni publik bengkel dan mitra resmi PT BSM.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workshopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "rating": {
+          "type": "number"
+        },
+        "review": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "avatar": {
+          "type": "string",
+          "maxLength": 600000
+        },
+        "verifiedPartner": {
+          "type": "boolean"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "tags": {
+          "type": "array"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "author",
+        "role",
+        "workshopName",
+        "city",
+        "rating",
+        "review",
+        "avatar",
+        "verifiedPartner",
+        "date",
+        "tags",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar pengguna admin resmi CMS PT BSM.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Katalog produk PT Bintang Semesta Motor yang disinkronkan secara real-time."
+    },
+    "/blogPosts/{postId}": {
+      "schema": {
+        "$ref": "#/entities/BlogPost"
+      },
+      "description": "Daftar artikel berita dan edukasi otomotif PT BSM."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": {
+        "$ref": "#/entities/Testimonial"
+      },
+      "description": "Ulasan bengkel rekanan PT BSM (tanpa PII sensitif)."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Dokumen peran admin CMS terotorisasi."
+    }
+  }
+}

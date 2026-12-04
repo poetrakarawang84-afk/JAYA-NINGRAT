@@ -6,15 +6,16 @@ import {
   Eye, 
   EyeOff, 
   X, 
-  ArrowRight, 
   CheckCircle2, 
   HelpCircle, 
   Mail, 
   RotateCcw,
-  Sparkles,
-  ArrowLeft
+  ArrowLeft,
+  Cloud,
+  Loader2
 } from 'lucide-react';
 import { BsmLogo } from './BsmLogo';
+import { ADMIN_EMAIL, signInWithGooglePopup, signOutFirebase } from '../firebase';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   // Mode: 'login' | 'forgot'
   const [viewMode, setViewMode] = useState<'login' | 'forgot'>('login');
@@ -37,10 +39,36 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
   const [recoverySuccessMsg, setRecoverySuccessMsg] = useState<string | null>(null);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
-  const MASTER_EMAIL = 'bintangsemestamotor01@gmail.com';
+  const MASTER_EMAIL = ADMIN_EMAIL;
   const DEFAULT_PIN = 'bsm1234';
 
   if (!isOpen) return null;
+
+  const handleGoogleAdminLogin = async () => {
+    setErrorMessage(null);
+    setIsGoogleLoading(true);
+    try {
+      const user = await signInWithGooglePopup();
+      if (user.email?.toLowerCase() === MASTER_EMAIL.toLowerCase()) {
+        sessionStorage.setItem('bsm_admin_auth', 'true');
+        setIsGoogleLoading(false);
+        onSuccess();
+      } else {
+        await signOutFirebase();
+        setIsGoogleLoading(false);
+        setErrorMessage(
+          `Akun ${user.email || 'ini'} bukan admin terdaftar. Gunakan akun Google resmi perusahaan (${MASTER_EMAIL}) agar sinkronisasi cloud aktif.`
+        );
+      }
+    } catch (err: any) {
+      setIsGoogleLoading(false);
+      if (err?.code === 'auth/popup-closed-by-user') {
+        setErrorMessage('Jendela login Google ditutup. Silakan coba lagi.');
+      } else {
+        setErrorMessage('Gagal masuk dengan Google. Pastikan popup tidak diblokir browser.');
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,20 +76,18 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
     setIsVerifying(true);
 
     setTimeout(() => {
-      // Get saved custom PIN or fallback to default 'bsm1234'
       const savedPin = localStorage.getItem('bsm_admin_pin') || DEFAULT_PIN;
 
       if (passwordInput.trim() === savedPin) {
-        // Successful login
         sessionStorage.setItem('bsm_admin_auth', 'true');
         setIsVerifying(false);
         setPasswordInput('');
         onSuccess();
       } else {
         setIsVerifying(false);
-        setErrorMessage('Kata sandi / PIN salah. Jika Anda lupa, klik tautan "Lupa Kata Sandi?" di bawah.');
+        setErrorMessage('Kata sandi / PIN salah. Jika Anda lupa, klik tautan "Lupa Password?" di bawah.');
       }
-    }, 400);
+    }, 300);
   };
 
   const handleResetToDefault = () => {
@@ -121,15 +147,14 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
           </h2>
           <p className="text-xs text-slate-400 mt-1">
             {viewMode === 'login' 
-              ? 'Masukkan PIN rahasia untuk mengelola katalog produk, artikel, & testimoni.'
+              ? 'Login dengan Google Admin agar katalog produk tersinkronisasi otomatis ke semua perangkat.'
               : 'Reset PIN menggunakan email resmi perusahaan atau kembalikan ke default.'}
           </p>
         </div>
 
         {/* View Mode: LOGIN */}
         {viewMode === 'login' ? (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            
+          <div className="p-6 space-y-5">
             {recoverySuccessMsg && (
               <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-in fade-in">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -144,91 +169,126 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
               </div>
             )}
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  Kata Sandi / PIN Rahasia Admin
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('forgot');
-                    setErrorMessage(null);
-                  }}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-semibold hover:underline flex items-center gap-1"
-                >
-                  <HelpCircle className="w-3 h-3" />
-                  <span>Lupa Password?</span>
-                </button>
-              </div>
-
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoFocus
-                  placeholder="Masukkan kata sandi admin..."
-                  value={passwordInput}
-                  onChange={(e) => {
-                    setPasswordInput(e.target.value);
-                    if (errorMessage) setErrorMessage(null);
-                    if (recoverySuccessMsg) setRecoverySuccessMsg(null);
-                  }}
-                  className="w-full pl-9 pr-10 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-
-              {/* Petunjuk PIN Default */}
-              <div className="mt-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-[11px] text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <span className="font-semibold text-slate-700">PIN Bawaan Sistem:</span>
-                  <code className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-blue-700">bsm1234</code>
+            {/* Primary Option: Google Cloud Admin Sign-In */}
+            <div className="p-4 rounded-xl bg-blue-50/80 border border-blue-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                  <Cloud className="w-4 h-4 text-blue-600" />
+                  <span>Login Cloud Sync (Direkomendasikan)</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setPasswordInput(DEFAULT_PIN)}
-                  className="text-blue-600 hover:text-blue-800 font-semibold hover:underline"
-                >
-                  Gunakan
-                </button>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  Sync Semua Perangkat
+                </span>
               </div>
-            </div>
-
-            <div className="pt-2 flex items-center justify-end gap-2.5">
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Masuk dengan akun <code className="font-mono font-semibold text-blue-800">{MASTER_EMAIL}</code> agar produk yang diupload langsung tampil di HP & laptop lain.
+              </p>
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors"
+                onClick={handleGoogleAdminLogin}
+                disabled={isGoogleLoading}
+                className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 shadow-xs flex items-center justify-center gap-2.5 transition-all disabled:opacity-60"
               >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={isVerifying || !passwordInput.trim()}
-                className="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-sm transition-all"
-              >
-                {isVerifying ? (
-                  <span>Memverifikasi...</span>
+                {isGoogleLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                    <span>Menghubungkan Akun Google...</span>
+                  </>
                 ) : (
                   <>
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Buka Akses Admin</span>
+                    <svg className="w-4 h-4" viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    </svg>
+                    <span>Masuk dengan Akun Google Admin</span>
                   </>
                 )}
               </button>
             </div>
 
-          </form>
+            {/* Divider */}
+            <div className="relative text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <span className="relative px-3 bg-white text-[10px] uppercase font-bold text-slate-400">
+                Atau Masuk dengan PIN Cepat
+              </span>
+            </div>
+
+            {/* Secondary Option: PIN Login */}
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Kata Sandi / PIN Rahasia Admin
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode('forgot');
+                      setErrorMessage(null);
+                    }}
+                    className="text-xs text-blue-600 hover:text-blue-700 font-semibold hover:underline flex items-center gap-1"
+                  >
+                    <HelpCircle className="w-3 h-3" />
+                    <span>Lupa Password?</span>
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <KeyRound className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Masukkan kata sandi admin..."
+                    value={passwordInput}
+                    onChange={(e) => {
+                      setPasswordInput(e.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                      if (recoverySuccessMsg) setRecoverySuccessMsg(null);
+                    }}
+                    className="w-full pl-9 pr-10 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-1 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isVerifying || !passwordInput.trim()}
+                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-sm transition-all"
+                >
+                  {isVerifying ? (
+                    <span>Memverifikasi...</span>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Buka dengan PIN</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
         ) : (
           /* View Mode: FORGOT PASSWORD / RECOVERY */
           <div className="p-6 space-y-4">
@@ -240,14 +300,13 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
               </div>
             )}
 
-            {/* Opsi 1: Reset Langsung ke Default bsm1234 */}
             <div className="p-4 bg-blue-50/80 border border-blue-200 rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-blue-950 font-bold text-xs">
                 <RotateCcw className="w-4 h-4 text-blue-600" />
                 <span>Opsi 1: Reset Cepat ke PIN Default</span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Kembalikan kata sandi ke PIN standar bawaan (<code className="font-mono font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-blue-200">bsm1234</code>). Data produk, blog, dan testimoni Anda tetap 100% aman dan tidak akan hilang.
+                Kembalikan kata sandi ke PIN standar bawaan (<code className="font-mono font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-blue-200">bsm1234</code>). Data produk, blog, dan testimoni Anda tetap 100% aman.
               </p>
               <button
                 type="button"
@@ -259,7 +318,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
               </button>
             </div>
 
-            {/* Garis Pemisah */}
             <div className="relative my-2 text-center">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-slate-200" />
@@ -269,7 +327,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
               </span>
             </div>
 
-            {/* Opsi 2: Verifikasi Email Perusahaan & Set Password Baru */}
             <form onSubmit={handleCustomRecovery} className="space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -336,7 +393,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
 
         {/* Security Notice Footer */}
         <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
-          <span>Keamanan Sesi Terenkripsi</span>
+          <span>Cloud Database Terenkripsi</span>
           <span className="font-semibold text-slate-700">PT Bintang Semesta Motor</span>
         </div>
 
@@ -344,4 +401,3 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
     </div>
   );
 };
-

@@ -4,10 +4,17 @@ import { Star, CheckCircle2, MessageSquarePlus, X } from 'lucide-react';
 
 interface TestimonialGalleryProps {
   testimonials: Testimonial[];
-  onAddTestimonial: (testi: Omit<Testimonial, 'id' | 'date'>) => void;
+  onAddTestimonial: (testi: Omit<Testimonial, 'id' | 'date'>) => Promise<boolean> | void;
+  isSignedInWithGoogle?: boolean;
+  onGoogleVerify?: () => Promise<boolean>;
 }
 
-export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({ testimonials, onAddTestimonial }) => {
+export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
+  testimonials,
+  onAddTestimonial,
+  isSignedInWithGoogle = false,
+  onGoogleVerify
+}) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [author, setAuthor] = useState('');
   const [role, setRole] = useState('Owner Bengkel');
@@ -16,28 +23,44 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({ testimon
   const [rating, setRating] = useState(5);
   const [review, setReview] = useState('');
   const [tagInput, setTagInput] = useState('Oli Matic, Layanan Cepat');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!author || !workshopName || !review) return;
 
-    onAddTestimonial({
-      author,
-      role,
-      workshopName,
-      city: city || 'Indonesia',
-      rating,
-      review,
-      avatar: '/src/assets/images/bsm_workshop_owner_1790577752304.jpg',
-      verifiedPartner: true,
-      tags: tagInput.split(',').map((t) => t.trim()).filter(Boolean)
-    });
+    setIsSubmitting(true);
+    try {
+      if (!isSignedInWithGoogle && onGoogleVerify) {
+        const verified = await onGoogleVerify();
+        if (!verified) {
+          setIsSubmitting(false);
+          return;
+        }
+      }
 
-    setAuthor('');
-    setWorkshopName('');
-    setCity('');
-    setReview('');
-    setModalOpen(false);
+      const result = await onAddTestimonial({
+        author,
+        role,
+        workshopName,
+        city: city || 'Indonesia',
+        rating,
+        review,
+        avatar: '/src/assets/images/bsm_workshop_owner_1790577752304.jpg',
+        verifiedPartner: false,
+        tags: tagInput.split(',').map((t) => t.trim()).filter(Boolean)
+      });
+
+      if (result !== false) {
+        setAuthor('');
+        setWorkshopName('');
+        setCity('');
+        setReview('');
+        setModalOpen(false);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -246,9 +269,10 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({ testimon
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-700 hover:bg-blue-800 text-white"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-700 hover:bg-blue-800 disabled:bg-slate-400 text-white"
                 >
-                  Publikasikan Ulasan
+                  {isSubmitting ? 'Menyimpan...' : 'Publikasikan Ulasan'}
                 </button>
               </div>
             </form>
