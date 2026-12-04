@@ -251,14 +251,15 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
               {/* Image Aspect 4:3 with click to zoom preview */}
               <div 
                 onClick={() => openZoomModal(product)}
-                className="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-pointer group/img"
-                title="Klik untuk memperbesar gambar produk"
+                className="relative aspect-[4/3] bg-white border-b border-slate-100 overflow-hidden cursor-pointer group/img"
+                title="Klik untuk memperbesar gambar HD produk"
               >
                 <img
                   src={product.image}
                   alt={product.name}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-center group-hover/img:scale-105 transition-transform duration-300"
+                  decoding="async"
+                  className="w-full h-full object-contain object-center group-hover/img:scale-105 transition-transform duration-300"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = 'none';
                   }}
@@ -268,7 +269,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 <div className="absolute inset-0 bg-slate-950/25 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 backdrop-blur-sm text-white text-xs font-semibold shadow-lg">
                     <ZoomIn className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Klik Perbesar</span>
+                    <span>Klik Perbesar HD</span>
                   </span>
                 </div>
 
@@ -359,13 +360,14 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
               {/* Product Photo Preview (Click to Zoom) */}
               <div 
                 onClick={() => openZoomModal(detailModalProduct)}
-                className="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200 cursor-pointer group"
-                title="Klik untuk melihat foto resolusi besar"
+                className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-slate-50 border border-slate-200 cursor-pointer group"
+                title="Klik untuk melihat foto resolusi HD penuh"
               >
                 <img 
                   src={detailModalProduct.image} 
-                  alt={detailModalProduct.name} 
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  alt={detailModalProduct.name}
+                  decoding="async"
+                  className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = 'none';
                   }}
@@ -373,7 +375,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 <div className="absolute inset-0 bg-slate-950/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-lg">
                     <ZoomIn className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Klik Perbesar Foto</span>
+                    <span>Klik Perbesar Foto HD</span>
                   </span>
                 </div>
               </div>
@@ -537,6 +539,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 src={zoomedProduct.image}
                 alt={zoomedProduct.name}
                 draggable={false}
+                decoding="async"
                 style={{
                   transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
                   transition: isDragging ? 'none' : 'transform 0.15s ease-out'

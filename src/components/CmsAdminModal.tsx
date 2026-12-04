@@ -14,7 +14,6 @@ import {
   Eye, 
   Star,
   Save,
-  RotateCcw,
   Lock,
   KeyRound,
   LogOut,
@@ -34,12 +33,11 @@ import {
   updateBlogPostInFirestore,
   deleteBlogPostInFirestore,
   updateTestimonialInFirestore,
-  deleteTestimonialInFirestore,
-  resetAllCloudCollectionsToDefault
+  deleteTestimonialInFirestore
 } from '../services/firestoreCatalogService';
 
 interface DeleteConfirmState {
-  type: 'product' | 'blog' | 'testimonial' | 'reset';
+  type: 'product' | 'blog' | 'testimonial';
   id?: string;
   name: string;
   details?: string;
@@ -53,7 +51,7 @@ interface CmsAdminModalProps {
   testimonials: Testimonial[];
   setTestimonials: React.Dispatch<React.SetStateAction<Testimonial[]>>;
   onClose: () => void;
-  onResetDefaults: () => Promise<void> | void;
+  onResetDefaults?: () => Promise<void> | void;
   onLogout: () => void;
   isCloudAdmin?: boolean;
   cloudAdminEmail?: string | null;
@@ -70,7 +68,6 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   testimonials,
   setTestimonials,
   onClose,
-  onResetDefaults,
   onLogout,
   isCloudAdmin = false,
   cloudAdminEmail = null,
@@ -222,45 +219,81 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
     return null;
   };
 
-  // Helper kompresi gambar agar ringan disimpan di Cloud Database Firestore (< 500 KB) & cepat dimuat
+  // Helper pemrosesan gambar HD (hingga Full HD 1920px, tetap tajam & muat di Firestore)
   const processImageFile = (file: File, callback: (dataUrl: string) => void, setLoading: (l: boolean) => void) => {
     setLoading(true);
     const reader = new FileReader();
     reader.onload = (e) => {
+      const originalDataUrl = (e.target?.result as string) || '';
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const maxDim = 640;
+        const MAX_CLOUD_CHARS = 850000;
+        const maxHdDim = 1920;
 
-        if (width > height && width > maxDim) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else if (height > maxDim) {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
+        // Jika gambar sudah HD (<= 1920px) dan ukurannya sudah muat tanpa re-kompresi, pertahankan kualitas asli 100%
+        if (img.width <= maxHdDim && img.height <= maxHdDim && originalDataUrl.length <= MAX_CLOUD_CHARS) {
+          callback(originalDataUrl);
+          setLoading(false);
+          return;
         }
 
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          let compressed = canvas.toDataURL('image/jpeg', 0.75);
-          if (compressed.length > 450000) {
-            compressed = canvas.toDataURL('image/jpeg', 0.55);
+        const encodeAtSize = (maxDim: number, mimeType: string, quality: number): string => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height && width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
           }
-          callback(compressed);
-        } else {
-          callback((e.target?.result as string).slice(0, 500000));
+
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return '';
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL(mimeType, quality);
+        };
+
+        // Prioritaskan WebP (lebih tajam & ukuran jauh lebih hemat untuk resolusi HD), fallback ke JPEG
+        const webpProbe = encodeAtSize(32, 'image/webp', 0.9);
+        const preferredMime = webpProbe.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+
+        const attempts: Array<[number, number]> = [
+          [1920, 0.92],
+          [1920, 0.86],
+          [1920, 0.80],
+          [1920, 0.74],
+          [1440, 0.84],
+          [1440, 0.76],
+          [1280, 0.78],
+          [1080, 0.72]
+        ];
+
+        let finalResult = '';
+        for (const [dim, quality] of attempts) {
+          const candidate = encodeAtSize(dim, preferredMime, quality);
+          if (candidate) {
+            finalResult = candidate;
+            if (candidate.length <= MAX_CLOUD_CHARS) {
+              break;
+            }
+          }
         }
+
+        callback(finalResult || originalDataUrl.slice(0, MAX_CLOUD_CHARS));
         setLoading(false);
       };
       img.onerror = () => {
         setLoading(false);
       };
-      img.src = e.target?.result as string;
+      img.src = originalDataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -521,14 +554,6 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
     });
   };
 
-  const handleRequestResetDefaults = () => {
-    setDeleteConfirm({
-      type: 'reset',
-      name: 'Reset Semua Data ke Default Pabrik',
-      details: 'Semua katalog produk, artikel berita, dan ulasan akan dikembalikan ke setelan awal pabrik di semua perangkat.'
-    });
-  };
-
   const handleConfirmAction = async () => {
     if (!deleteConfirm) return;
     setIsSyncingCloud(true);
@@ -560,13 +585,9 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
         setTestimonials(updated);
         localStorage.setItem('bsm_custom_testimonials', JSON.stringify(updated));
         triggerFeedback('Ulasan berhasil dihapus dari Cloud.');
-      } else if (deleteConfirm.type === 'reset') {
-        await resetAllCloudCollectionsToDefault(uid);
-        await onResetDefaults();
-        triggerFeedback('Semua data berhasil dikembalikan ke default pabrik di semua perangkat.');
       }
     } catch {
-      triggerCloudError('Gagal memproses penghapusan / reset pada Cloud Database.');
+      triggerCloudError('Gagal memproses penghapusan pada Cloud Database.');
     } finally {
       setIsSyncingCloud(false);
       setDeleteConfirm(null);
@@ -598,14 +619,6 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
           </div>
           
           <div className="flex items-center gap-3">
-            <button
-              onClick={handleRequestResetDefaults}
-              className="text-xs text-rose-600 hover:text-rose-800 font-medium underline flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Default Pabrik</span>
-            </button>
-
             <button
               onClick={onLogout}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 hover:text-white hover:bg-rose-600 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition-colors shadow-sm"
@@ -789,13 +802,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
 
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
                         {/* Preview Box 4:3 */}
-                        <div className="md:col-span-4 aspect-[4/3] bg-slate-100 rounded-lg border-2 border-dashed border-slate-300 overflow-hidden relative group flex items-center justify-center">
+                        <div className="md:col-span-4 aspect-[4/3] bg-white rounded-lg border-2 border-dashed border-slate-300 overflow-hidden relative group flex items-center justify-center">
                           {newProdImage ? (
                             <>
                               <img
                                 src={newProdImage}
                                 alt="Pratinjau Produk"
-                                className="w-full h-full object-cover"
+                                className="w-full h-full object-contain"
                               />
                               <div className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                 <button
@@ -816,7 +829,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                           )}
                           {isUploadingImage && (
                             <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                              <span className="text-xs font-semibold text-blue-700 animate-pulse">Memproses Foto...</span>
+                              <span className="text-xs font-semibold text-blue-700 animate-pulse">Memproses Foto HD...</span>
                             </div>
                           )}
                         </div>
@@ -839,7 +852,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                               className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
                             >
                               <Upload className="w-4 h-4" />
-                              <span>Pilih File Gambar dari Komputer / HP</span>
+                              <span>Pilih File Gambar HD dari Komputer / HP</span>
                             </button>
 
                             {imageFileName && (
@@ -849,8 +862,21 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                             )}
                           </div>
 
+                          <div>
+                            <input
+                              type="url"
+                              placeholder="Atau tempel URL gambar HD langsung (https://...)"
+                              value={newProdImage.startsWith('data:') ? '' : newProdImage}
+                              onChange={(e) => {
+                                setNewProdImage(e.target.value);
+                                setImageFileName('');
+                              }}
+                              className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white"
+                            />
+                          </div>
+
                           <p className="text-[11px] text-slate-500 leading-relaxed">
-                            Pilih file foto dari galeri HP atau komputer Anda. Gambar akan otomatis dioptimalkan agar website tetap cepat dimuat.
+                            Mendukung foto HD hingga Full HD (1920px). Gambar otomatis dipertahankan ketajamannya agar tampil jernih saat diperbesar.
                           </p>
 
                           {/* Preset Sample Images */}
@@ -1160,13 +1186,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
 
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
                         {/* Preview Box 16:9 */}
-                        <div className="md:col-span-5 aspect-[16/9] bg-slate-100 rounded-lg border-2 border-dashed border-slate-300 overflow-hidden relative group flex items-center justify-center">
+                        <div className="md:col-span-5 aspect-[16/9] bg-white rounded-lg border-2 border-dashed border-slate-300 overflow-hidden relative group flex items-center justify-center">
                           {newBlogCover ? (
                             <>
                               <img
                                 src={newBlogCover}
                                 alt="Pratinjau Cover Artikel"
-                                className="w-full h-full object-cover"
+                                className="w-full h-full object-contain"
                               />
                               <div className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                 <button
@@ -1187,7 +1213,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                           )}
                           {isUploadingBlogCover && (
                             <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                              <span className="text-xs font-semibold text-blue-700 animate-pulse">Memproses Foto...</span>
+                              <span className="text-xs font-semibold text-blue-700 animate-pulse">Memproses Foto HD...</span>
                             </div>
                           )}
                         </div>
@@ -1210,7 +1236,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                               className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors shadow-sm"
                             >
                               <Upload className="w-4 h-4" />
-                              <span>Pilih File Gambar dari Komputer / HP</span>
+                              <span>Pilih File Gambar HD dari Komputer / HP</span>
                             </button>
 
                             {blogCoverFileName && (
@@ -1220,8 +1246,21 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                             )}
                           </div>
 
+                          <div>
+                            <input
+                              type="url"
+                              placeholder="Atau tempel URL gambar HD langsung (https://...)"
+                              value={newBlogCover.startsWith('data:') ? '' : newBlogCover}
+                              onChange={(e) => {
+                                setNewBlogCover(e.target.value);
+                                setBlogCoverFileName('');
+                              }}
+                              className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white"
+                            />
+                          </div>
+
                           <p className="text-[11px] text-slate-500 leading-relaxed">
-                            Upload foto ilustrasi atau berita kegiatan. Gambar dikompresi otomatis untuk menjaga kecepatan loading website.
+                            Mendukung foto ilustrasi & berita hingga Full HD (1920px). Gambar dipertahankan ketajamannya agar jelas dibaca & diperbesar.
                           </p>
 
                           {/* Preset Sample Images */}
@@ -1495,20 +1534,20 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                   Foto Produk (Bisa Ganti / Upload Baru)
                 </label>
                 <div className="flex items-center gap-4">
-                  <div className="w-24 h-24 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 relative">
+                  <div className="w-28 h-24 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 relative">
                     <img
                       src={editingProduct.image}
                       alt={editingProduct.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                     {isUploadingEditImage && (
                       <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                        <span className="text-[10px] font-bold text-blue-700">Loading...</span>
+                        <span className="text-[10px] font-bold text-blue-700">HD...</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2 flex-1">
                     <input
                       ref={editProductFileInputRef}
                       type="file"
@@ -1522,10 +1561,17 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                       className="px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Upload Foto Baru</span>
+                      <span>Upload Foto HD Baru</span>
                     </button>
+                    <input
+                      type="url"
+                      placeholder="Atau tempel URL gambar HD (https://...)"
+                      value={editingProduct.image.startsWith('data:') ? '' : editingProduct.image}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, image: e.target.value })}
+                      className="w-full px-2.5 py-1 text-[11px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
                     <p className="text-[11px] text-slate-500">
-                      Pilih gambar baru dari HP/komputer untuk mengganti foto saat ini.
+                      Mendukung foto hingga Full HD (1920px) agar gambar tetap tajam.
                     </p>
                   </div>
                 </div>
@@ -1744,11 +1790,11 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                     <img
                       src={editingBlogPost.coverImage}
                       alt={editingBlogPost.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                     {isUploadingEditBlogCover && (
                       <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                        <span className="text-[10px] font-bold text-blue-700">Loading...</span>
+                        <span className="text-[10px] font-bold text-blue-700">HD...</span>
                       </div>
                     )}
                   </div>
@@ -1768,11 +1814,18 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                         className="px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        <span>Upload Cover Baru</span>
+                        <span>Upload Cover HD Baru</span>
                       </button>
                     </div>
+                    <input
+                      type="url"
+                      placeholder="Atau tempel URL gambar HD (https://...)"
+                      value={editingBlogPost.coverImage.startsWith('data:') ? '' : editingBlogPost.coverImage}
+                      onChange={(e) => setEditingBlogPost({ ...editingBlogPost, coverImage: e.target.value })}
+                      className="w-full px-2.5 py-1 text-[11px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
                     <p className="text-[11px] text-slate-500">
-                      Pilih file gambar baru dari HP/komputer untuk memperbarui cover artikel ini.
+                      Mendukung gambar cover hingga Full HD (1920px).
                     </p>
                   </div>
                 </div>
@@ -2059,7 +2112,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
               </div>
 
               <h3 className="text-base font-bold text-slate-900 mb-2">
-                {deleteConfirm.type === 'reset' ? 'Konfirmasi Reset Data Pabrik' : 'Konfirmasi Hapus Data'}
+                Konfirmasi Hapus Data
               </h3>
 
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 text-left">
@@ -2074,9 +2127,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed mb-6">
-                {deleteConfirm.type === 'reset'
-                  ? 'Apakah Anda yakin ingin mereset seluruh data katalog produk, artikel berita, dan ulasan ke setelan default pabrik? Semua perubahan Anda akan dikembalikan.'
-                  : 'Data ini akan segera dihapus permanen dari sistem dan tidak akan tampil lagi di katalog publik. Apakah Anda yakin ingin melanjutkan?'}
+                Data ini akan segera dihapus permanen dari sistem dan tidak akan tampil lagi di katalog publik. Apakah Anda yakin ingin melanjutkan?
               </p>
 
               <div className="grid grid-cols-2 gap-3">

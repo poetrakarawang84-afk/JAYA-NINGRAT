@@ -46,7 +46,7 @@
         },
         "image": {
           "type": "string",
-          "maxLength": 600000
+          "maxLength": 900000
         },
         "isPopular": {
           "type": "boolean"
@@ -129,7 +129,7 @@
         },
         "coverImage": {
           "type": "string",
-          "maxLength": 600000
+          "maxLength": 900000
         },
         "tags": {
           "type": "array"
@@ -206,7 +206,7 @@
         },
         "avatar": {
           "type": "string",
-          "maxLength": 600000
+          "maxLength": 900000
         },
         "verifiedPartner": {
           "type": "boolean"

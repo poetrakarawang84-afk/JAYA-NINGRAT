@@ -57,7 +57,7 @@ function sanitizeProductPayload(product: Product, userUid: string, isCreate: boo
     minOrder: Number.isFinite(Number(product.minOrder)) ? Math.max(1, Number(product.minOrder)) : 1,
     description: String(product.description || '').trim().slice(0, 2000),
     specs,
-    image: String(product.image || '/src/assets/images/bsm_product_oil_1790577728878.jpg').slice(0, 600000),
+    image: String(product.image || '/src/assets/images/bsm_product_oil_1790577728878.jpg').slice(0, 900000),
     isPopular: Boolean(product.isPopular),
     updatedAt: serverTimestamp()
   };
@@ -91,7 +91,7 @@ function sanitizeBlogPayload(post: BlogPost, userUid: string, isCreate: boolean)
     author: String(post.author || 'Tim Editorial PT BSM').trim().slice(0, 120),
     date: String(post.date || new Date().toLocaleDateString('id-ID')).trim().slice(0, 60),
     readTime: String(post.readTime || '3 menit baca').trim().slice(0, 40),
-    coverImage: String(post.coverImage || '/src/assets/images/bsm_hero_warehouse_1790577715463.jpg').slice(0, 600000),
+    coverImage: String(post.coverImage || '/src/assets/images/bsm_hero_warehouse_1790577715463.jpg').slice(0, 900000),
     tags,
     views: Number.isFinite(Number(post.views)) ? Math.max(0, Number(post.views)) : 0,
     updatedAt: serverTimestamp()
@@ -127,7 +127,7 @@ function sanitizeTestimonialPayload(testi: Testimonial, userUid: string, isCreat
     city: String(testi.city || 'Indonesia').trim().slice(0, 100),
     rating,
     review: String(testi.review || '').trim().slice(0, 2000),
-    avatar: String(testi.avatar || '/src/assets/images/bsm_workshop_owner_1790577752304.jpg').slice(0, 600000),
+    avatar: String(testi.avatar || '/src/assets/images/bsm_workshop_owner_1790577752304.jpg').slice(0, 900000),
     verifiedPartner: Boolean(testi.verifiedPartner),
     date: String(testi.date || new Date().toLocaleDateString('id-ID')).trim().slice(0, 60),
     tags,

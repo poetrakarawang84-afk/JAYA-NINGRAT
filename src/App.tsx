@@ -379,7 +379,8 @@ export default function App() {
       window.history.state?.loginModal ||
       window.history.state?.productDetailId ||
       window.history.state?.productZoomId ||
-      window.history.state?.blogPostId
+      window.history.state?.blogPostId ||
+      window.history.state?.blogZoomId
     );
 
     if (view !== activeView || hasOverlayInHistory) {
@@ -728,11 +729,12 @@ export default function App() {
                       onClick={() => navigateTo('katalog')}
                       className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col hover:border-blue-400 hover:shadow-lg transition-all cursor-pointer group"
                     >
-                      <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                      <div className="relative aspect-[4/3] bg-white border-b border-slate-100 overflow-hidden">
                         <img 
                           src={product.image} 
                           alt={product.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
+                          decoding="async"
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" 
                         />
                         <div className="absolute top-2.5 left-2.5 bg-slate-900/80 backdrop-blur-sm text-white text-[10px] font-mono px-2 py-0.5 rounded">
                           {product.code}
