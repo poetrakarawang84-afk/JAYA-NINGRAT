@@ -95,27 +95,6 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{activeLiveUsers} Live</span>
             </button>
 
-            <button
-              onClick={() => {
-                if (activeView === 'cms') {
-                  handleNavigate('home');
-                } else if (onOpenCms) {
-                  onOpenCms();
-                } else {
-                  handleNavigate('cms');
-                }
-              }}
-              title="Kelola Konten Website (Khusus Admin)"
-              className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                activeView === 'cms'
-                  ? 'bg-blue-50 text-blue-700 border-blue-300 font-bold'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5 text-slate-500" />
-              <span>CMS Admin</span>
-            </button>
-
             <a
               href="https://wa.me/6281288889999?text=Halo%20PT%20Bintang%20Semesta%20Motor,%20saya%20ingin%20berkonsultasi%20mengenai%20kemitraan%20dan%20produk%20sparepart."
               target="_blank"

@@ -1,5 +1,4 @@
 import React from 'react';
-import { ShieldCheck, Heart } from 'lucide-react';
 import { BsmLogo } from './BsmLogo';
 import { PageView } from '../types';
 
@@ -80,11 +79,6 @@ export const Footer: React.FC<FooterProps> = ({ onOpenCms, onOpenAnalytics, onNa
                 </button>
               </li>
               <li>
-                <button onClick={() => handleNav('domain')} className="hover:text-white transition-colors text-left text-emerald-400 font-medium">
-                  Panduan Domain Sendiri
-                </button>
-              </li>
-              <li>
                 <a
                   href="https://wa.me/6281288889999"
                   target="_blank"
@@ -122,18 +116,6 @@ export const Footer: React.FC<FooterProps> = ({ onOpenCms, onOpenAnalytics, onNa
                 <p className="text-slate-400">Jl. Manado - Bitung, Ds. Suwaan Kec. Kalawat, Kab. Minahasa Utara, Sulawesi Utara</p>
               </div>
             </div>
-            <div className="pt-2 border-t border-slate-800 space-y-1.5">
-              <button
-                onClick={() => handleNav('kontak')}
-                className="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium"
-              >
-                <span>📍 Lihat Peta Semua Kantor & Cabang</span>
-              </button>
-              <div className="flex items-center gap-1.5 text-emerald-400 font-medium">
-                <ShieldCheck className="w-4 h-4" />
-                <span>NIB Resmi & Google Bisnis Terdaftar</span>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -145,7 +127,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenCms, onOpenAnalytics, onNa
             <span>·</span>
             <button onClick={() => handleNav('katalog')} className="hover:text-slate-300">Katalog Produk</button>
             <span>·</span>
-            <button onClick={onOpenCms} className="hover:text-slate-300">Login Karyawan (CMS)</button>
+            <button onClick={onOpenCms} className="hover:text-slate-300">Login Admin (CMS)</button>
           </div>
 
         </div>
