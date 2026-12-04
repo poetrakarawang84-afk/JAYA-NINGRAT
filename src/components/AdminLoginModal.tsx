@@ -180,9 +180,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
                   Sync Semua Perangkat
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Masuk dengan akun <code className="font-mono font-semibold text-blue-800">{MASTER_EMAIL}</code> agar produk yang diupload langsung tampil di HP & laptop lain.
-              </p>
               <button
                 type="button"
                 onClick={handleGoogleAdminLogin}
