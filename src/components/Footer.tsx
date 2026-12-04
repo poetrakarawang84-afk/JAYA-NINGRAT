@@ -23,7 +23,10 @@ export const Footer: React.FC<FooterProps> = ({ onOpenCms, onOpenAnalytics, onNa
           {/* Brand Info */}
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 text-white font-bold text-base">
-              <BsmLogo size="sm" />
+              <BsmLogo
+                size="sm"
+                src="/assets/aistudio/WhatsApp_Image_2026-11-25_at_15.19.29_dff1228a.jpeg"
+              />
               <span>PT Bintang Semesta Motor</span>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
