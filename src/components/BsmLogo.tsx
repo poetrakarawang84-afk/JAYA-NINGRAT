@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveAssetUrl } from '../utils/assetResolver';
 
 interface BsmLogoProps {
   className?: string;
@@ -26,7 +27,7 @@ export const BsmLogo: React.FC<BsmLogoProps> = ({
     <div className={`relative inline-flex items-center justify-center shrink-0 ${currentSizeClass} ${className}`}>
       {/* Official Image Asset */}
       <img
-        src={src}
+        src={resolveAssetUrl(src)}
         alt="Logo Resmi PT Bintang Semesta Motor (BSM)"
         className="w-full h-full object-contain rounded-md drop-shadow-sm"
         onError={(e) => {

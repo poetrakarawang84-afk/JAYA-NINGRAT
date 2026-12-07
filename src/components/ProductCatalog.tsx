@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Product } from '../types';
 import { Search, Info, MessageCircle, Check, X, ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetResolver';
 
 interface ProductCatalogProps {
   products: Product[];
@@ -255,7 +256,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 title="Klik untuk memperbesar gambar HD produk"
               >
                 <img
-                  src={product.image}
+                  src={resolveAssetUrl(product.image)}
                   alt={product.name}
                   referrerPolicy="no-referrer"
                   decoding="async"
@@ -276,11 +277,6 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-sm text-white text-[11px] font-mono px-2 py-0.5 rounded">
                   {product.code}
                 </div>
-                {product.isPopular && (
-                  <div className="absolute top-3 right-3 bg-blue-600 text-white text-[11px] font-medium px-2 py-0.5 rounded shadow-sm">
-                    Terlaris
-                  </div>
-                )}
               </div>
 
               {/* Card Body */}
@@ -364,7 +360,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
                 title="Klik untuk melihat foto resolusi HD penuh"
               >
                 <img 
-                  src={detailModalProduct.image} 
+                  src={resolveAssetUrl(detailModalProduct.image)} 
                   alt={detailModalProduct.name}
                   decoding="async"
                   className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
@@ -536,7 +532,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({ products }) => {
               }`}
             >
               <img
-                src={zoomedProduct.image}
+                src={resolveAssetUrl(zoomedProduct.image)}
                 alt={zoomedProduct.name}
                 draggable={false}
                 decoding="async"

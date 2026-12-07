@@ -1,19 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Testimonial } from '../types';
-import { Star, CheckCircle2, MessageSquarePlus, X } from 'lucide-react';
+import { Star, CheckCircle2, MessageSquarePlus, X, Upload, RotateCcw } from 'lucide-react';
+import { TestimonialAvatar } from './TestimonialAvatar';
+import { DEFAULT_WORKSHOP_AVATAR } from '../utils/assetResolver';
 
 interface TestimonialGalleryProps {
   testimonials: Testimonial[];
   onAddTestimonial: (testi: Omit<Testimonial, 'id' | 'date'>) => Promise<boolean> | void;
   isSignedInWithGoogle?: boolean;
   onGoogleVerify?: () => Promise<boolean>;
+  userPhotoUrl?: string | null;
 }
 
 export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
   testimonials,
   onAddTestimonial,
   isSignedInWithGoogle = false,
-  onGoogleVerify
+  onGoogleVerify,
+  userPhotoUrl = null
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [author, setAuthor] = useState('');
@@ -23,7 +27,64 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
   const [rating, setRating] = useState(5);
   const [review, setReview] = useState('');
   const [tagInput, setTagInput] = useState('Oli Matic, Layanan Cepat');
+  const [avatar, setAvatar] = useState<string>('');
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingAvatar(true);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const originalDataUrl = (ev.target?.result as string) || '';
+      const img = new Image();
+      img.onload = () => {
+        const MAX_CHARS = 450000;
+        const maxDim = 720;
+
+        if (img.width <= maxDim && img.height <= maxDim && originalDataUrl.length <= MAX_CHARS) {
+          setAvatar(originalDataUrl);
+          setIsUploadingAvatar(false);
+          return;
+        }
+
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        if (width > height && width > maxDim) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else if (height > maxDim) {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const webp = canvas.toDataURL('image/webp', 0.88);
+          const mime = webp.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+          let encoded = mime === 'image/webp' ? webp : canvas.toDataURL('image/jpeg', 0.88);
+          if (encoded.length > MAX_CHARS) {
+            encoded = canvas.toDataURL(mime, 0.72);
+          }
+          setAvatar(encoded);
+        } else {
+          setAvatar(originalDataUrl.slice(0, MAX_CHARS));
+        }
+        setIsUploadingAvatar(false);
+      };
+      img.onerror = () => setIsUploadingAvatar(false);
+      img.src = originalDataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +100,8 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
         }
       }
 
+      const finalAvatar = avatar.trim() || userPhotoUrl || '/src/assets/images/bsm_workshop_owner_1790577752304.jpg';
+
       const result = await onAddTestimonial({
         author,
         role,
@@ -46,7 +109,7 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
         city: city || 'Indonesia',
         rating,
         review,
-        avatar: '/src/assets/images/bsm_workshop_owner_1790577752304.jpg',
+        avatar: finalAvatar,
         verifiedPartner: false,
         tags: tagInput.split(',').map((t) => t.trim()).filter(Boolean)
       });
@@ -56,6 +119,8 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
         setWorkshopName('');
         setCity('');
         setReview('');
+        setAvatar('');
+        if (avatarInputRef.current) avatarInputRef.current.value = '';
         setModalOpen(false);
       }
     } finally {
@@ -133,11 +198,10 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
 
               {/* Author Lockup */}
               <div className="pt-4 border-t border-slate-200/80 flex items-center gap-3">
-                <img
+                <TestimonialAvatar
                   src={item.avatar}
-                  alt={item.author}
-                  referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-full object-cover border border-slate-300"
+                  name={item.author}
+                  sizeClass="w-11 h-11"
                 />
                 <div className="text-xs">
                   <p className="font-bold text-slate-900">{item.author}</p>
@@ -166,7 +230,65 @@ export const TestimonialGallery: React.FC<TestimonialGalleryProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+              {/* Upload Foto Profil Mitra */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-3.5">
+                <div className="relative shrink-0">
+                  <TestimonialAvatar
+                    src={avatar || userPhotoUrl || DEFAULT_WORKSHOP_AVATAR}
+                    name={author || 'Mitra BSM'}
+                    sizeClass="w-14 h-14"
+                  />
+                  {isUploadingAvatar && (
+                    <div className="absolute inset-0 rounded-full bg-white/80 flex items-center justify-center">
+                      <span className="text-[9px] font-bold text-blue-700">...</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-800">
+                    Foto Profil / Bengkel (Opsional)
+                  </label>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarFileChange}
+                    className="hidden"
+                  />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      className="px-2.5 py-1 bg-blue-700 hover:bg-blue-800 text-white rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>Upload Foto</span>
+                    </button>
+                    {avatar && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAvatar('');
+                          if (avatarInputRef.current) avatarInputRef.current.value = '';
+                        }}
+                        className="px-2 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-[11px] font-medium flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset</span>
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="url"
+                    placeholder="Atau tempel URL foto profil (https://...)"
+                    value={avatar.startsWith('data:') ? '' : avatar}
+                    onChange={(e) => setAvatar(e.target.value)}
+                    className="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
                 <input

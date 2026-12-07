@@ -18,6 +18,7 @@ import { Footer } from './components/Footer';
 import { NotificationToast } from './components/NotificationToast';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { visitorTracker } from './services/realVisitorTracker';
+import { resolveAssetUrl } from './utils/assetResolver';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth, ADMIN_EMAIL, signInWithGooglePopup, signOutFirebase } from './firebase';
 import {
@@ -25,6 +26,7 @@ import {
   subscribeBlogPosts,
   subscribeTestimonials,
   createTestimonialInFirestore,
+  updateProductInFirestore,
   seedCloudCollectionsIfEmpty,
   syncMissingLocalItemsToCloud
 } from './services/firestoreCatalogService';
@@ -141,12 +143,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  const sawLegacyProd7MinOrderRef = useRef(false);
+
   // Master Data State (Local cache fallback + Real-Time Firestore Cloud Sync)
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('bsm_custom_products');
     if (!saved) return INITIAL_PRODUCTS;
     try {
-      const parsed: Product[] = JSON.parse(saved);
+      let parsed: Product[] = JSON.parse(saved);
       const validCategories = ['MOTUL', 'IPONE', 'LONG', 'PRESTISE', 'KENDA', 'BOSCH', 'WIX'];
       const hasLegacyCategories = parsed.some((p) => !validCategories.includes(p.category));
       if (hasLegacyCategories) {
@@ -157,12 +161,19 @@ export default function App() {
           'Pengereman': 'PRESTISE',
           'Transmisi': 'LONG'
         };
-        return parsed.map((p) => ({
+        parsed = parsed.map((p) => ({
           ...p,
           category: validCategories.includes(p.category)
             ? p.category
             : (legacyMap[p.category] || 'MOTUL')
         }));
+      }
+      if (!localStorage.getItem('bsm_prod7_minorder_cloud_fixed')) {
+        parsed = parsed.map((p) =>
+          p.id === 'prod-7' && p.code === 'WIX-FLT-07' && p.minOrder === 2
+            ? { ...p, minOrder: 1 }
+            : p
+        );
       }
       return parsed;
     } catch {
@@ -203,9 +214,27 @@ export default function App() {
 
     const unsubProducts = subscribeProducts((cloudProducts, isFromCloud) => {
       if (isFromCloud) {
-        setProducts(cloudProducts);
+        const legacyProd7 = cloudProducts.find(
+          (p) => p.id === 'prod-7' && p.code === 'WIX-FLT-07' && p.minOrder === 2
+        );
+        if (legacyProd7) {
+          sawLegacyProd7MinOrderRef.current = true;
+        } else if (cloudProducts.some((p) => p.id === 'prod-7')) {
+          localStorage.setItem('bsm_prod7_minorder_cloud_fixed', '1');
+        }
+
+        const normalizedProducts =
+          legacyProd7 && !localStorage.getItem('bsm_prod7_minorder_cloud_fixed')
+            ? cloudProducts.map((p) =>
+                p.id === 'prod-7' && p.code === 'WIX-FLT-07' && p.minOrder === 2
+                  ? { ...p, minOrder: 1 }
+                  : p
+              )
+            : cloudProducts;
+
+        setProducts(normalizedProducts);
         try {
-          localStorage.setItem('bsm_custom_products', JSON.stringify(cloudProducts));
+          localStorage.setItem('bsm_custom_products', JSON.stringify(normalizedProducts));
         } catch {
           // Ignore storage quota warning if many high-res images cached
         }
@@ -250,6 +279,28 @@ export default function App() {
       );
     }
   }, [isCloudAdmin, firebaseUser?.uid]);
+
+  // Sinkronkan koreksi satu kali minOrder prod-7 (2 -> 1) ke Firestore saat Admin login
+  useEffect(() => {
+    if (
+      isCloudAdmin &&
+      firebaseUser?.uid &&
+      sawLegacyProd7MinOrderRef.current &&
+      !localStorage.getItem('bsm_prod7_minorder_cloud_fixed')
+    ) {
+      const target = products.find((p) => p.id === 'prod-7' && p.code === 'WIX-FLT-07');
+      if (target) {
+        updateProductInFirestore({ ...target, minOrder: 1 }, firebaseUser.uid)
+          .then(() => {
+            localStorage.setItem('bsm_prod7_minorder_cloud_fixed', '1');
+            sawLegacyProd7MinOrderRef.current = false;
+          })
+          .catch(() => {
+            // Will retry on next admin session
+          });
+      }
+    }
+  }, [isCloudAdmin, firebaseUser?.uid, products]);
 
   // Pemantauan Pengunjung Riil Real-Time Terintegrasi Google Analytics 4 (GA4)
   const [activeLiveUsers, setActiveLiveUsers] = useState<number>(() => visitorTracker.getActiveLiveCount());
@@ -731,7 +782,7 @@ export default function App() {
                     >
                       <div className="relative aspect-[4/3] bg-white border-b border-slate-100 overflow-hidden">
                         <img 
-                          src={product.image} 
+                          src={resolveAssetUrl(product.image)} 
                           alt={product.name}
                           decoding="async"
                           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" 
@@ -866,6 +917,7 @@ export default function App() {
               onAddTestimonial={handleAddTestimonial}
               isSignedInWithGoogle={Boolean(firebaseUser?.emailVerified)}
               onGoogleVerify={handleGoogleVerifyForVisitor}
+              userPhotoUrl={firebaseUser?.photoURL || null}
             />
           </div>
         )}

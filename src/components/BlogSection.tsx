@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BlogPost } from '../types';
 import { Bell, BellRing, Clock, ArrowRight, X, Eye, ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetResolver';
 
 interface BlogSectionProps {
   posts: BlogPost[];
@@ -262,7 +263,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
                 className="relative aspect-[16/9] bg-slate-100 overflow-hidden cursor-pointer group/img"
               >
                 <img
-                  src={post.coverImage}
+                  src={resolveAssetUrl(post.coverImage)}
                   alt={post.title}
                   referrerPolicy="no-referrer"
                   decoding="async"
@@ -355,7 +356,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
                 className="relative rounded-xl overflow-hidden bg-slate-50 border border-slate-200 cursor-pointer group flex items-center justify-center max-h-[420px]"
               >
                 <img
-                  src={activePost.coverImage}
+                  src={resolveAssetUrl(activePost.coverImage)}
                   alt={activePost.title}
                   referrerPolicy="no-referrer"
                   decoding="async"
@@ -474,7 +475,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({ posts, onTriggerNotifi
               }`}
             >
               <img
-                src={zoomedPost.coverImage}
+                src={resolveAssetUrl(zoomedPost.coverImage)}
                 alt={zoomedPost.title}
                 referrerPolicy="no-referrer"
                 draggable={false}

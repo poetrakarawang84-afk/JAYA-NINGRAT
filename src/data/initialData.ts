@@ -93,7 +93,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: 'PCS',
     price: 42000,
     stock: 610,
-    minOrder: 2,
+    minOrder: 1,
     description: 'Elemen penyaring berkerapatan mikro untuk menyaring partikel kotoran halus dan menjaga kebersihan ruang bakar serta pelumasan mesin.',
     specs: ['Filtrasi Efisiensi Tinggi', 'Media Selulosa Premium', 'Aliran Oli & Udara Optimal', 'Standar OEM Internasional'],
     image: '/src/assets/images/bsm_product_parts_1790577740282.jpg',

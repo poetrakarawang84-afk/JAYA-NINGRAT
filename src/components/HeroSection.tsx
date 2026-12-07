@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, ShieldCheck, Truck, Award, MessageCircle, CheckCircle2 } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetResolver';
 
 interface HeroSectionProps {
   onExploreProducts: () => void;
@@ -15,7 +16,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       {/* Background Image with Contrast Scrim */}
       <div className="absolute inset-0 z-0">
         <img
-          src="/src/assets/images/bsm_hero_warehouse_1790577715463.jpg"
+          src={resolveAssetUrl('/src/assets/images/bsm_hero_warehouse_1790577715463.jpg')}
           alt="Gudang Distribusi PT Bintang Semesta Motor"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center opacity-30"

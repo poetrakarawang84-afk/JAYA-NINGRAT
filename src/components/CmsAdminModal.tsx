@@ -25,6 +25,8 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { DomainSetupGuide } from './DomainSetupGuide';
+import { TestimonialAvatar } from './TestimonialAvatar';
+import { resolveAssetUrl } from '../utils/assetResolver';
 import {
   createProductInFirestore,
   updateProductInFirestore,
@@ -119,6 +121,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   const [newProdCode, setNewProdCode] = useState('');
   const [newProdCategory, setNewProdCategory] = useState<ProductCategory>('MOTUL');
   const [newProdUnit, setNewProdUnit] = useState<'BOTOL' | 'PCS' | 'DUS'>('BOTOL');
+  const [newProdMinOrder, setNewProdMinOrder] = useState<number>(1);
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdSpecs, setNewProdSpecs] = useState<string[]>([
     'Kualitas Standar OEM',
@@ -161,6 +164,8 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
   // 5. EDIT TESTIMONI STATE & MODAL
   // ==========================================
   const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null);
+  const [isUploadingEditTestimonialAvatar, setIsUploadingEditTestimonialAvatar] = useState(false);
+  const editTestimonialAvatarInputRef = useRef<HTMLInputElement>(null);
 
   // ==========================================
   // 6. GANTI KATA SANDI / PIN ADMIN STATE
@@ -346,6 +351,19 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
     }, setIsUploadingEditBlogCover);
   };
 
+  // Handler upload foto profil testimoni saat EDIT
+  const handleEditTestimonialAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingTestimonial) return;
+
+    processImageFile(file, (dataUrl) => {
+      setEditingTestimonial({
+        ...editingTestimonial,
+        avatar: dataUrl
+      });
+    }, setIsUploadingEditTestimonialAvatar);
+  };
+
   // ------------------------------------------
   // ACTION: TAMBAH PRODUK (CLOUD + LOKAL)
   // ------------------------------------------
@@ -368,7 +386,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
         unit: newProdUnit,
         price: 0,
         stock: 0,
-        minOrder: 1,
+        minOrder: Math.max(1, Number(newProdMinOrder) || 1),
         description: newProdDesc || 'Suku cadang motor presisi tinggi garansi resmi PT BSM.',
         specs: validSpecs.length > 0 ? validSpecs : ['Kualitas Standar OEM', 'Garansi Resmi Pabrik'],
         image: newProdImage || '/src/assets/images/bsm_product_oil_1790577728878.jpg',
@@ -383,6 +401,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
       // Reset Form
       setNewProdName('');
       setNewProdCode('');
+      setNewProdMinOrder(1);
       setNewProdDesc('');
       setNewProdSpecs(['Kualitas Standar OEM', 'Garansi Resmi Pabrik', 'Lolos Uji Durabilitas']);
       setImageFileName('');
@@ -412,10 +431,14 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
       const validSpecs = (editingProduct.specs || []).map((s) => s.trim()).filter((s) => s.length > 0);
       const productToSave: Product = {
         ...editingProduct,
+        minOrder: Math.max(1, Number(editingProduct.minOrder) || 1),
         specs: validSpecs.length > 0 ? validSpecs : ['Standar Mutu OEM Resmi']
       };
 
       await updateProductInFirestore(productToSave, uid);
+      if (productToSave.id === 'prod-7') {
+        localStorage.setItem('bsm_prod7_minorder_cloud_fixed', '1');
+      }
       const updated = products.map((p) => (p.id === productToSave.id ? productToSave : p));
       setProducts(updated);
       localStorage.setItem('bsm_custom_products', JSON.stringify(updated));
@@ -806,7 +829,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                           {newProdImage ? (
                             <>
                               <img
-                                src={newProdImage}
+                                src={resolveAssetUrl(newProdImage)}
                                 alt="Pratinjau Produk"
                                 className="w-full h-full object-contain"
                               />
@@ -981,7 +1004,19 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                         </select>
                       </div>
 
-                      <div className="sm:col-span-2 lg:col-span-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Kemasan Minimum</label>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={newProdMinOrder}
+                          onChange={(e) => setNewProdMinOrder(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 lg:col-span-3">
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Singkat Produk</label>
                         <textarea
                           rows={2}
@@ -1113,7 +1148,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                             <td className="py-2 px-3 text-center">
                               <div className="w-10 h-10 rounded-md bg-slate-100 border border-slate-200 overflow-hidden mx-auto">
                                 <img
-                                  src={p.image}
+                                  src={resolveAssetUrl(p.image)}
                                   alt={p.name}
                                   className="w-full h-full object-cover"
                                   onError={(e) => {
@@ -1190,7 +1225,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                           {newBlogCover ? (
                             <>
                               <img
-                                src={newBlogCover}
+                                src={resolveAssetUrl(newBlogCover)}
                                 alt="Pratinjau Cover Artikel"
                                 className="w-full h-full object-contain"
                               />
@@ -1393,7 +1428,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                       >
                         <div className="w-16 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
                           <img
-                            src={post.coverImage}
+                            src={resolveAssetUrl(post.coverImage)}
                             alt={post.title}
                             className="w-full h-full object-cover"
                             onError={(e) => {
@@ -1453,8 +1488,13 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                       key={t.id}
                       className="p-4 bg-white rounded-xl border border-slate-200 flex items-center justify-between gap-4 hover:border-slate-300 transition-colors"
                     >
+                      <TestimonialAvatar
+                        src={t.avatar}
+                        name={t.author}
+                        sizeClass="w-11 h-11"
+                      />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className="font-bold text-xs text-slate-900">{t.author}</span>
                           <span className="text-[11px] text-slate-500">({t.role} · {t.workshopName}, {t.city})</span>
                           <div className="flex items-center gap-0.5">
@@ -1536,7 +1576,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                 <div className="flex items-center gap-4">
                   <div className="w-28 h-24 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 relative">
                     <img
-                      src={editingProduct.image}
+                      src={resolveAssetUrl(editingProduct.image)}
                       alt={editingProduct.name}
                       className="w-full h-full object-contain"
                     />
@@ -1629,6 +1669,23 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                     <option value="PCS">PCS</option>
                     <option value="DUS">DUS</option>
                   </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Kemasan Minimum</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={editingProduct.minOrder || 1}
+                    onChange={(e) =>
+                      setEditingProduct({
+                        ...editingProduct,
+                        minOrder: Math.max(1, Number(e.target.value) || 1)
+                      })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium"
+                  />
                 </div>
 
                 <div className="sm:col-span-2">
@@ -1788,7 +1845,7 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div className="w-full sm:w-44 aspect-[16/9] rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 relative">
                     <img
-                      src={editingBlogPost.coverImage}
+                      src={resolveAssetUrl(editingBlogPost.coverImage)}
                       alt={editingBlogPost.title}
                       className="w-full h-full object-contain"
                     />
@@ -1917,7 +1974,67 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveEditedTestimonial} className="p-6 space-y-4">
+            <form onSubmit={handleSaveEditedTestimonial} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+              {/* Foto Profil Mitra */}
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <label className="block text-xs font-bold text-slate-800 mb-2">
+                  Foto Profil Mitra (Upload / Ganti Foto HD)
+                </label>
+                <div className="flex items-center gap-4">
+                  <div className="relative shrink-0">
+                    <TestimonialAvatar
+                      src={editingTestimonial.avatar}
+                      name={editingTestimonial.author}
+                      sizeClass="w-16 h-16"
+                    />
+                    {isUploadingEditTestimonialAvatar && (
+                      <div className="absolute inset-0 rounded-full bg-white/80 flex items-center justify-center">
+                        <span className="text-[10px] font-bold text-blue-700">HD...</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 flex-1">
+                    <input
+                      ref={editTestimonialAvatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleEditTestimonialAvatarChange}
+                      className="hidden"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => editTestimonialAvatarInputRef.current?.click()}
+                        className="px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Foto Profil</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingTestimonial({
+                            ...editingTestimonial,
+                            avatar: '/src/assets/images/bsm_workshop_owner_1790577752304.jpg'
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-medium"
+                      >
+                        Gunakan Foto Default
+                      </button>
+                    </div>
+                    <input
+                      type="url"
+                      placeholder="Atau tempel URL foto profil (https://...)"
+                      value={editingTestimonial.avatar.startsWith('data:') ? '' : editingTestimonial.avatar}
+                      onChange={(e) => setEditingTestimonial({ ...editingTestimonial, avatar: e.target.value })}
+                      className="w-full px-2.5 py-1 text-[11px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
                 <input
@@ -1993,6 +2110,16 @@ export const CmsAdminModal: React.FC<CmsAdminModalProps> = ({
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={editingTestimonial.verifiedPartner}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, verifiedPartner: e.target.checked })}
+                  className="w-4 h-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                />
+                <span>Tandai sebagai Mitra Terverifikasi PT BSM</span>
+              </label>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-slate-200">
                 <button
